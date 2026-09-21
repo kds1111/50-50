@@ -159,6 +159,8 @@ namespace FiftyFifty.Board.Tricks
         private Quaternion _restRotation = Quaternion.identity;
         private Quaternion _liveRotation = Quaternion.identity;
         private float _knockdownTimer;
+        private System.Func<bool> _tag;
+        private bool _tricksWereEnabled = true;
         private bool _wasGrounded = true;
         private readonly TrickInputBuffer _buffer = new();
 
@@ -209,13 +211,28 @@ namespace FiftyFifty.Board.Tricks
             // Taking ownership of the trick tag. While this is set, BoardController stops using
             // the stand-in it shipped with on #7 — which under rule 12 is inverted rather than
             // approximate, since it treats any spin as a trick.
+            //
+            // The delegate is cached rather than made fresh each time: the master switch is
+            // meant to be flicked while driving, and each install would otherwise allocate a
+            // new closure over this component.
             _board ??= GetComponent<BoardController>();
-            _board.NamedTrickTag = () => InNamedTrick;
+            _tag ??= () => InNamedTrick;
+            _board.NamedTrickTag = TricksEnabled ? _tag : null;
+            _tricksWereEnabled = TricksEnabled;
         }
 
         private void OnDisable()
         {
-            // Hand everything back. A disabled component must leave no trace on the board.
+            HandEverythingBack();
+        }
+
+        /// <summary>
+        /// Leave no trace on the board. Run both when the component is disabled and when
+        /// <see cref="TricksEnabled"/> is switched off, because the two promise the same thing —
+        /// the board exactly as it was before tricks existed.
+        /// </summary>
+        private void HandEverythingBack()
+        {
             if (_board == null)
             {
                 return;
@@ -227,6 +244,7 @@ namespace FiftyFifty.Board.Tricks
             ReleaseKnockdownHolds();
             _knockedDown = false;
             _run.Reset();
+            _buffer.Clear();
             _restRotation = Quaternion.identity;
             _liveRotation = Quaternion.identity;
         }
@@ -267,6 +285,25 @@ namespace FiftyFifty.Board.Tricks
             _buffer.WindowSeconds = InputBufferSeconds;
             _buffer.Tick(dt);
 
+            if (TricksEnabled != _tricksWereEnabled)
+            {
+                _tricksWereEnabled = TricksEnabled;
+
+                if (TricksEnabled)
+                {
+                    _board.NamedTrickTag = _tag;
+                }
+                else
+                {
+                    // The same teardown a disabled component runs, not just the tag. Handing
+                    // back the tag alone left _run committed and still Running: flick the switch
+                    // back and the next plain ollie read as a named trick, every new trick that
+                    // air was refused, and touchdown bailed for a press made before the switch
+                    // moved. The switch promises the board as it was, so it has to mean it.
+                    HandEverythingBack();
+                }
+            }
+
             if (!TricksEnabled)
             {
                 if (_knockedDown)
@@ -274,23 +311,9 @@ namespace FiftyFifty.Board.Tricks
                     EndKnockdown(respawn: false);
                 }
 
-                // Hand the tag back while switched off, so BoardController falls back to its own
-                // yaw stand-in rather than asking a question this component answers "no" to
-                // forever. Without this the switch did not restore the board to what it was
-                // before tricks, it made the rider permanently immune to the ball — InNamedTrick
-                // gates on TricksEnabled, so the installed tag answered false on every hit.
-                if (_board.NamedTrickTag != null)
-                {
-                    _board.NamedTrickTag = null;
-                }
-
                 _wasGrounded = _board.Grounded;
                 return;
             }
-
-            // Switched back on: take the tag again. OnEnable is not enough, because the switch
-            // moves without the component being disabled.
-            _board.NamedTrickTag ??= () => InNamedTrick;
 
             if (_knockedDown)
             {

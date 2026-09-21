@@ -38,17 +38,19 @@ namespace FiftyFifty.Board.Tricks
             // Ordering is guaranteed; completeness is not. Rings past the shorter of the two
             // arrays are dropped by the Min above, and that happens by index, before this sort —
             // so a radius added without a matching sample count is discarded however near it is.
-            // Keep the arrays the same length. A negative or NaN radius is treated as 0, since
-            // both would otherwise sort ahead of every real ring.
+            // Keep the arrays the same length. A radius that is negative or not finite is
+            // treated as 0, since each would otherwise sort ahead of every real ring.
             var order = new (float Radius, int Samples)[rings];
 
             for (int i = 0; i < rings; i++)
             {
                 float radius = radii[i];
 
-                order[i] = (
-                    float.IsNaN(radius) ? 0f : Math.Max(0f, radius),
-                    Math.Max(0, samplesPerRing[i]));
+                // Finite, not merely non-NaN: Infinity passes a NaN check and survives a Max
+                // clamp, and Sin(0) * Infinity is NaN, so it reaches a spot by another door.
+                bool usable = !float.IsNaN(radius) && !float.IsInfinity(radius);
+
+                order[i] = (usable ? Math.Max(0f, radius) : 0f, Math.Max(0, samplesPerRing[i]));
             }
 
             Array.Sort(order, static (a, b) => a.Radius.CompareTo(b.Radius));

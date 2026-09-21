@@ -244,7 +244,11 @@ namespace FiftyFifty.Ball
             {
                 if (_carrying)
                 {
-                    Ball?.SetCarryPoint(CarryWorldPoint, Vector3.zero);
+                    // The carrier's real velocity, not zero. A frozen board keeps its vertical
+                    // velocity and keeps falling, so zero here would have the readout say the
+                    // ball is still while MovePosition walks it down — which is exactly the
+                    // contradiction the ternary in BallController was removed to avoid.
+                    Ball?.SetCarryPoint(CarryWorldPoint, BodyVelocity);
                 }
 
                 return;

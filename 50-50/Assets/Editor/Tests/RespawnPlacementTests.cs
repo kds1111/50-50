@@ -98,6 +98,23 @@ namespace FiftyFifty.Tests
         }
 
         [Test]
+        public void An_infinite_radius_does_not_reach_the_respawn_pose()
+        {
+            // Infinity passes a NaN check and survives a Max clamp, and Sin(0) * Infinity is
+            // NaN — so an unfinite radius reaches a spot by a different door than NaN does.
+            (float X, float Z)[] spots = RespawnPlacement.Offsets(
+                new[] { float.PositiveInfinity, 2f }, new[] { 1, 1 });
+
+            foreach ((float X, float Z) spot in spots)
+            {
+                Assert.IsTrue(IsFinite(spot.X), "no unfinite value reaches a spot (x)");
+                Assert.IsTrue(IsFinite(spot.Z), "no unfinite value reaches a spot (z)");
+            }
+        }
+
+        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+
+        [Test]
         public void Rings_are_searched_nearest_first()
         {
             (float X, float Z)[] spots = RespawnPlacement.Offsets(new[] { 1f, 4f }, new[] { 2, 2 });
