@@ -160,20 +160,27 @@ namespace FiftyFifty.Ball
         /// <summary>One simulation step. Public and dt-explicit so the probe can drive it.</summary>
         public void SimulateTick(float dt)
         {
+            // Carried is asked FIRST, because a carried ball is already out of the physics
+            // world and the freeze has nothing to do to it. Asking Frozen first stopped the ball
+            // tracking its carry point, so a whistle during a carry left it behind and it
+            // snapped back to a pre-whistle point when play resumed — and the two velocity
+            // writes it ran instead were discarded anyway, since Attach() below makes the body
+            // kinematic and a kinematic body refuses them.
+            if (_carried)
+            {
+                // Parked, not simulated. MovePosition rather than transform so interpolation
+                // still smooths it and the physics pose stays the truth. While frozen the
+                // carrier is held still too, so this parks the ball rather than moving it.
+                _rb.MovePosition(_carryPoint);
+                _speed = Frozen ? 0f : _carrierVelocity.magnitude;
+                return;
+            }
+
             if (Frozen)
             {
                 _rb.linearVelocity = Vector3.zero;
                 _rb.angularVelocity = Vector3.zero;
                 _speed = 0f;
-                return;
-            }
-
-            if (_carried)
-            {
-                // Parked, not simulated. MovePosition rather than transform so interpolation
-                // still smooths it and the physics pose stays the truth.
-                _rb.MovePosition(_carryPoint);
-                _speed = _carrierVelocity.magnitude;
                 return;
             }
 

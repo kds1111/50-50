@@ -230,13 +230,19 @@ namespace FiftyFifty.Board
         [Tooltip("How quickly the wobble dies away. Higher = shorter.")]
         public float DisturbanceDecay = 6f;
 
-        [Tooltip("How long Disturbed stays true after a hit. The trick grading on #6 reads this " +
-                 "to know a landing was ruined by contact rather than by the player.")]
+        [Tooltip("How long Disturbed stays true after a hit. NOTHING SIMULATED READS THIS - the " +
+                 "only consumer is the ball's debug readout. It was written for a landing grade " +
+                 "that does not exist: #6 and #8 made landing a binary land-or-bail and struck " +
+                 "Sketchy, so there is no grade for contact to soften. Wire it to something or " +
+                 "drop it.")]
         public float DisturbedFlagSeconds = 0.5f;
 
-        [Tooltip("STAND-IN for #6's trick tag: airborne yaw past this many turns counts as being " +
-                 "in a trick, which is what makes a plain ollie immune to ball contact. Replace " +
-                 "the InTrick property with the real tag when the classifier lands.")]
+        [Tooltip("FALLBACK for #6's trick tag, used only when no BoardTrickController is " +
+                 "present: airborne yaw past this many turns counts as being in a trick, which " +
+                 "is what makes a plain ollie immune to ball contact. #6 landed and sets " +
+                 "NamedTrickTag, which takes precedence - see that field. The fallback is kept " +
+                 "on purpose rather than replaced, because it is what lets the trick component " +
+                 "be removed without changing how the ball behaves.")]
         public float TrickYawTurnsThreshold = 0.25f;
 
         [Header("Physics")]

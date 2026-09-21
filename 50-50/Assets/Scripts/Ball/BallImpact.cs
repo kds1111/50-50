@@ -13,8 +13,10 @@ namespace FiftyFifty.Ball
     /// That narrowness is not only a design call, it deletes the whole "ball shoves the board
     /// around on the floor" physics path we would otherwise have to tune.
     ///
-    /// Until #6 lands, "in a trick" is BoardController's yaw stand-in. Swap that one property
-    /// for the real trick tag and this class does not change.
+    /// "In a trick" is BoardController.InTrick, and this class never learns which answer it
+    /// got. #6 landed and supplies the real tag through NamedTrickTag; the yaw fallback behind
+    /// it only runs in a scene with no trick component. That indirection is the whole reason
+    /// this class did not change when #6 arrived.
     /// </summary>
     [RequireComponent(typeof(BoardController))]
     public class BallImpact : MonoBehaviour

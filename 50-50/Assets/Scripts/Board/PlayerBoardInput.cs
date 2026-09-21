@@ -17,7 +17,7 @@ namespace FiftyFifty.Board
     ///   Right trigger — accelerate (analog)
     ///   Left trigger  — brake
     ///   A / Space     — ollie
-    ///   RB / E        — grab the ball, held (#7)
+    ///   RB / E        — grab the ball; tap to take it, tap again to let go (see GrabIsToggle)
     ///   LB / F        — punch: the shot, and what strips a carrier (#7)
     ///   L3 / Shift     — powerslide, held, with the left stick for direction (#18)
     ///

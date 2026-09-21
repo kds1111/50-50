@@ -4,8 +4,10 @@ using UnityEngine;
 namespace FiftyFifty.CameraRig
 {
     /// <summary>
-    /// Chase camera that follows the board's heading on the ground plane, with right-stick
-    /// orbit on top.
+    /// Chase camera that follows the direction the board is being DRIVEN on the ground plane,
+    /// with right-stick orbit on top. It reads BoardController.DriveHeading, not Heading: the
+    /// two differ by half a turn when rolling tail-first, and keeping them apart is the whole of
+    /// #19 - land a 180 and the board points the other way while the view does not move.
     ///
     /// It deliberately ignores the board's roll and pitch: a camera that tumbles with a
     /// flipping board makes air unreadable, and unreadable air means you cannot tell whether

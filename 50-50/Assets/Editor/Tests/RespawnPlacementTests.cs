@@ -41,6 +41,34 @@ namespace FiftyFifty.Tests
         }
 
         [Test]
+        public void Rings_are_searched_nearest_first_however_they_were_typed()
+        {
+            // The radii are a live-editable Inspector array, so nothing stops them arriving out
+            // of order. "Nearest first" has to be the rule's guarantee rather than the dev's.
+            (float X, float Z)[] spots = RespawnPlacement.Offsets(new[] { 6f, 1f }, new[] { 2, 2 });
+
+            float first = (float)Math.Sqrt((spots[1].X * spots[1].X) + (spots[1].Z * spots[1].Z));
+
+            Assert.AreEqual(1f, first, Tolerance, "the 1 m ring is tried before the 6 m one");
+        }
+
+        [Test]
+        public void A_ring_keeps_its_own_sample_count_when_radii_are_reordered()
+        {
+            // Sorting pairs radius with sample count. If it sorted the radii alone, the 1 m ring
+            // would inherit the 6 m ring's count and the spacing would be wrong.
+            (float X, float Z)[] spots = RespawnPlacement.Offsets(new[] { 6f, 1f }, new[] { 4, 2 });
+
+            Assert.AreEqual(7, spots.Length, "the fall point, two at 1 m, then four at 6 m");
+
+            float second = (float)Math.Sqrt((spots[2].X * spots[2].X) + (spots[2].Z * spots[2].Z));
+            Assert.AreEqual(1f, second, Tolerance, "both 1 m samples come before any 6 m one");
+
+            float third = (float)Math.Sqrt((spots[3].X * spots[3].X) + (spots[3].Z * spots[3].Z));
+            Assert.AreEqual(6f, third, Tolerance, "the 6 m ring follows, with its own four");
+        }
+
+        [Test]
         public void Rings_are_searched_nearest_first()
         {
             (float X, float Z)[] spots = RespawnPlacement.Offsets(new[] { 1f, 4f }, new[] { 2, 2 });
