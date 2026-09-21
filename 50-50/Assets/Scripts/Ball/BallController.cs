@@ -169,10 +169,11 @@ namespace FiftyFifty.Ball
             if (_carried)
             {
                 // Parked, not simulated. MovePosition rather than transform so interpolation
-                // still smooths it and the physics pose stays the truth. While frozen the
-                // carrier is held still too, so this parks the ball rather than moving it.
+                // still smooths it and the physics pose stays the truth. A frozen carrier keeps
+                // its vertical velocity and keeps falling, so this follows them down rather than
+                // pinning the ball in the air — the carry point is wherever the carrier is.
                 _rb.MovePosition(_carryPoint);
-                _speed = Frozen ? 0f : _carrierVelocity.magnitude;
+                _speed = _carrierVelocity.magnitude;
                 return;
             }
 

@@ -69,6 +69,35 @@ namespace FiftyFifty.Tests
         }
 
         [Test]
+        public void A_nonsense_radius_never_sorts_ahead_of_a_real_ring()
+        {
+            // SearchRadii is a live public float[] with no validation, and a signed compare puts
+            // a negative value ahead of every real ring — so the one guarantee the sort exists
+            // to give would be broken by a typo. Samples are already clamped; radii are not.
+            (float X, float Z)[] spots = RespawnPlacement.Offsets(new[] { -6f, 1f }, new[] { 1, 1 });
+
+            float first = (float)Math.Sqrt((spots[1].X * spots[1].X) + (spots[1].Z * spots[1].Z));
+
+            Assert.AreEqual(0f, first, Tolerance, "a negative radius collapses to the fall point");
+
+            float second = (float)Math.Sqrt((spots[2].X * spots[2].X) + (spots[2].Z * spots[2].Z));
+
+            Assert.AreEqual(1f, second, Tolerance, "the real 1 m ring still follows it");
+        }
+
+        [Test]
+        public void A_NaN_radius_does_not_reach_the_respawn_pose()
+        {
+            (float X, float Z)[] spots = RespawnPlacement.Offsets(new[] { float.NaN, 2f }, new[] { 1, 1 });
+
+            foreach ((float X, float Z) spot in spots)
+            {
+                Assert.IsFalse(float.IsNaN(spot.X), "no NaN reaches a spot (x)");
+                Assert.IsFalse(float.IsNaN(spot.Z), "no NaN reaches a spot (z)");
+            }
+        }
+
+        [Test]
         public void Rings_are_searched_nearest_first()
         {
             (float X, float Z)[] spots = RespawnPlacement.Offsets(new[] { 1f, 4f }, new[] { 2, 2 });

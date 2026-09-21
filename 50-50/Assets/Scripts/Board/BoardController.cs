@@ -335,8 +335,14 @@ namespace FiftyFifty.Board
         [System.NonSerialized] public bool Frozen;
 
         /// <summary>
-        /// STAND-IN for the trick tag #6 will provide. A plain ollie accumulates no yaw, so it
-        /// never counts as a trick — which is what keeps ollieing to block a goal free of risk.
+        /// Whether the rider is in a trick, which is what makes them vulnerable to the ball.
+        ///
+        /// #6 landed and supplies the real answer through <see cref="NamedTrickTag"/>. The yaw
+        /// expression below is the fallback, used only when no trick component is present or it
+        /// is switched off: a plain ollie accumulates no yaw, so it never counts as a trick,
+        /// which is what keeps ollieing to block a goal free of risk. The two are not
+        /// approximations of each other — under #6 only a NAMED trick makes you punishable and
+        /// a pure spin never does, where the fallback treats any spin as one.
         /// </summary>
         public bool InTrick => NamedTrickTag != null
             ? NamedTrickTag()

@@ -274,9 +274,23 @@ namespace FiftyFifty.Board.Tricks
                     EndKnockdown(respawn: false);
                 }
 
+                // Hand the tag back while switched off, so BoardController falls back to its own
+                // yaw stand-in rather than asking a question this component answers "no" to
+                // forever. Without this the switch did not restore the board to what it was
+                // before tricks, it made the rider permanently immune to the ball — InNamedTrick
+                // gates on TricksEnabled, so the installed tag answered false on every hit.
+                if (_board.NamedTrickTag != null)
+                {
+                    _board.NamedTrickTag = null;
+                }
+
                 _wasGrounded = _board.Grounded;
                 return;
             }
+
+            // Switched back on: take the tag again. OnEnable is not enough, because the switch
+            // moves without the component being disabled.
+            _board.NamedTrickTag ??= () => InNamedTrick;
 
             if (_knockedDown)
             {

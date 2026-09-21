@@ -233,6 +233,23 @@ namespace FiftyFifty.Ball
         /// <summary>One step of possession. Public and dt-explicit, like everything else here.</summary>
         public void SimulateTick(float dt)
         {
+            // Held by the match, exactly as the board and the ball are (#24, #29). This is the
+            // load-bearing one of the three: a frozen board throws its input away, so without
+            // this the handler read GrabHeld = false, took it for the player letting go, and
+            // dropped the ball at the whistle. Nothing in a freeze may cost you possession.
+            //
+            // Cooldowns and the hold timer are held too. A fumble fired during a countdown
+            // would throw the ball across an arena in which nothing else is allowed to move.
+            if (Board != null && Board.Frozen)
+            {
+                if (_carrying)
+                {
+                    Ball?.SetCarryPoint(CarryWorldPoint, Vector3.zero);
+                }
+
+                return;
+            }
+
             _grabCooldownRemaining = Mathf.Max(0f, _grabCooldownRemaining - dt);
             _punchCooldownRemaining = Mathf.Max(0f, _punchCooldownRemaining - dt);
 

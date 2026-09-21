@@ -30,15 +30,25 @@ namespace FiftyFifty.Board.Tricks
 
             int rings = Math.Min(radii.Length, samplesPerRing.Length);
 
-            // Sorted by radius, because "nearest first" has to be this rule's guarantee rather
-            // than a property of how the Inspector arrays happen to be typed. Both are live and
-            // reorderable, and unsorted they would throw you to the far ring for a small bail.
-            // Radius and sample count travel together, so the pairs sort, never the radii alone.
+            // Sorted by radius, so "nearest first" survives the arrays being reordered: both
+            // are live and reorderable, and unsorted they would throw you to the far ring for a
+            // small bail. Radius and sample count travel together, so the pairs sort, never the
+            // radii alone.
+            //
+            // Ordering is guaranteed; completeness is not. Rings past the shorter of the two
+            // arrays are dropped by the Min above, and that happens by index, before this sort —
+            // so a radius added without a matching sample count is discarded however near it is.
+            // Keep the arrays the same length. A negative or NaN radius is treated as 0, since
+            // both would otherwise sort ahead of every real ring.
             var order = new (float Radius, int Samples)[rings];
 
             for (int i = 0; i < rings; i++)
             {
-                order[i] = (radii[i], Math.Max(0, samplesPerRing[i]));
+                float radius = radii[i];
+
+                order[i] = (
+                    float.IsNaN(radius) ? 0f : Math.Max(0f, radius),
+                    Math.Max(0, samplesPerRing[i]));
             }
 
             Array.Sort(order, static (a, b) => a.Radius.CompareTo(b.Radius));
