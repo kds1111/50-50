@@ -13,11 +13,9 @@ namespace FiftyFifty.Board
     /// </summary>
     public struct BoardInputState
     {
-        /// <summary>Steer left/right on the ground, -1 to 1.</summary>
+        /// <summary>Left stick X, -1 to 1. Steers on the ground and spins the board (yaw) in the
+        /// air — air control is yaw only (#16), so one axis serves both.</summary>
         public float Steer;
-
-        /// <summary>Airborne stick. X spins the board (yaw). Y is unused for now.</summary>
-        public Vector2 Attitude;
 
         /// <summary>Acceleration, 0 to 1. Analog: right trigger.</summary>
         public float Throttle;
@@ -52,14 +50,10 @@ namespace FiftyFifty.Board
         /// <summary>
         /// True on the tick the player asks to reverse the direction they drive.
         ///
-        /// This one IS simulation, unlike the camera stick below it: it moves the heading, so it
-        /// has to replay identically. With an air spin no longer touching the heading (#19), it
-        /// is the player's only deliberate control over which way is forward.
+        /// Swaps which end of the board leads (#19); nothing rotates. It changes what the
+        /// throttle and the camera mean, so it is simulation and has to replay identically.
         /// </summary>
         public bool HeadingFlipPressed;
-
-        /// <summary>Camera orbit, right stick. Presentation only, not simulation state.</summary>
-        public Vector2 CameraLook;
     }
 
     /// <summary>
@@ -70,7 +64,7 @@ namespace FiftyFifty.Board
     {
         /// <summary>
         /// Current intent. Called once per fixed step. Implementations must clear their own
-        /// one-shot latches (push, pop) when read, so one button press produces exactly one
+        /// one-shot latches (pop, punch, trick, heading flip) when read, so one button press produces exactly one
         /// action however the frame rate and the fixed step line up.
         /// </summary>
         public abstract BoardInputState Read();

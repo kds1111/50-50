@@ -7,19 +7,17 @@ namespace FiftyFifty.Board
     /// <summary>
     /// Reads a gamepad and keyboard directly and turns them into <see cref="BoardInputState"/>.
     ///
-    /// Reads the devices directly rather than going through an Input Actions asset: one less
-    /// thing to wire while the control scheme is still moving. Swap it for an actions asset
-    /// once the bindings settle.
-    ///
-    /// Control map (settled on issue #16):
-    ///   Left stick    — steer on the ground, board attitude in the air
+    /// Default control map (every button below is an Inspector field):
+    ///   Left stick    — steer on the ground, spin (yaw) in the air (#16)
     ///   Right stick   — camera only
     ///   Right trigger — accelerate (analog)
     ///   Left trigger  — brake
     ///   A / Space     — ollie
+    ///   A + B/X/Y     — named trick by chord; Space + J/K/L on the keyboard (#6)
     ///   RB / E        — grab the ball; tap to take it, tap again to let go (see GrabIsToggle)
     ///   LB / F        — punch: the shot, and what strips a carrier (#7)
-    ///   L3 / Shift     — powerslide, held, with the left stick for direction (#18)
+    ///   L3 / Shift    — powerslide, held, with the left stick for direction (#18)
+    ///   R3 / C        — swap which end leads (#19)
     ///
     /// Buttons are Inspector fields rather than an Input Actions asset: the mapping is still
     /// moving, and a rebinding menu is its own ticket. Swap the whole class for an actions
@@ -30,9 +28,6 @@ namespace FiftyFifty.Board
         [Header("Deadzones")]
         [Tooltip("Stick movement below this is treated as zero.")]
         [Range(0f, 0.5f)] public float StickDeadzone = 0.15f;
-
-        [Header("Inversion")]
-        public bool InvertAttitudePitch = false;
 
         [Header("Bindings — ball")]
         [Tooltip("Gamepad button that carries the ball. Tap to grab, tap again to let go — see " +
@@ -56,6 +51,12 @@ namespace FiftyFifty.Board
         public Key PunchKey = Key.F;
 
         [Header("Bindings — movement")]
+        [Tooltip("Gamepad button that ollies. Also the default trick modifier — see TrickModifier.")]
+        public GamepadButton OllieButton = GamepadButton.South;
+
+        [Tooltip("Keyboard equivalent of the ollie button.")]
+        public Key OllieKey = Key.Space;
+
         [Tooltip("Gamepad button held to powerslide. Left stick click by default, so the hand " +
                  "steering is the hand drifting.")]
         public GamepadButton PowerslideButton = GamepadButton.LeftStick;
@@ -64,17 +65,18 @@ namespace FiftyFifty.Board
         public Key PowerslideKey = Key.LeftShift;
 
         [Tooltip("Reverses the direction you drive. Right stick click by default.\n\n" +
-                 "Simulation input, not a camera control: it moves the heading, and the camera " +
-                 "follows the heading, so the view comes with it for free. The board itself does " +
-                 "not rotate. Ground only.")]
+                 "Simulation input, not a camera control: it swaps which end of the board leads " +
+                 "(#19). Nothing rotates; the throttle and the camera start meaning the other way " +
+                 "along the board's line, so the view comes with it for free. Ground only.")]
         public GamepadButton HeadingFlipButton = GamepadButton.RightStick;
 
         [Tooltip("Keyboard equivalent of the heading flip.")]
         public Key HeadingFlipKey = Key.C;
 
         [Header("Tricks (#6 — bindings still open)")]
-        [Tooltip("Held (or just pressed) alongside a trick button. Defaults to A, the ollie.\n\n" +
-                 "Reusing A is safe rather than clever: the ollie already ignores a press made " +
+        [Tooltip("Held (or just pressed) alongside a trick button. Defaults to A, the same button " +
+                 "as OllieButton — keep the two matched if you rebind either.\n\n" +
+                 "Reusing the ollie button is safe rather than clever: the ollie already ignores a press made " +
                  "in the air, so holding A and tapping a trick button mid-air cannot re-pop. " +
                  "Pressing them together on the ground gives ollie-and-flip as one motion, " +
                  "which is what a kickflip physically is. Both readings work with one binding.")]
@@ -133,12 +135,8 @@ namespace FiftyFifty.Board
             Gamepad pad = ResolvePad();
             Keyboard keys = UseKeyboard ? Keyboard.current : null;
 
-            if (pad != null && pad.buttonSouth.wasPressedThisFrame)
-            {
-                _popLatched = true;
-            }
-
-            if (keys != null && keys.spaceKey.wasPressedThisFrame)
+            if ((pad != null && pad[OllieButton].wasPressedThisFrame)
+                || (keys != null && keys[OllieKey].wasPressedThisFrame))
             {
                 _popLatched = true;
             }
@@ -179,6 +177,11 @@ namespace FiftyFifty.Board
         ///
         /// The latched slot is consumed by Read and cleared there, so one press produces exactly
         /// one trick request however the frame rate and the fixed step line up.
+        ///
+        /// The window reads the wall clock on purpose. This is input gathering, not simulation:
+        /// what leaves here is <see cref="BoardInputState.TrickSlot"/>, and that is what a
+        /// replayed tick reuses. Nothing re-reads the clock on replay. Unscaled so a pause or a
+        /// slowed timescale does not stretch the window.
         /// </summary>
         private void PollTrickChord(Gamepad pad, Keyboard keys)
         {
@@ -224,14 +227,12 @@ namespace FiftyFifty.Board
             Keyboard keys = UseKeyboard ? Keyboard.current : null;
 
             Vector2 left = Vector2.zero;
-            Vector2 right = Vector2.zero;
             float throttle = 0f;
             float brake = 0f;
 
             if (pad != null)
             {
                 left = pad.leftStick.ReadValue();
-                right = pad.rightStick.ReadValue();
                 throttle = pad.rightTrigger.ReadValue();
                 brake = pad.leftTrigger.ReadValue();
             }
@@ -243,13 +244,7 @@ namespace FiftyFifty.Board
                 if (keys.wKey.isPressed) left.y += 1f;
                 if (keys.sKey.isPressed) left.y -= 1f;
 
-                if (keys.leftArrowKey.isPressed) right.x -= 1f;
-                if (keys.rightArrowKey.isPressed) right.x += 1f;
-                if (keys.upArrowKey.isPressed) right.y += 1f;
-                if (keys.downArrowKey.isPressed) right.y -= 1f;
-
-                // Keyboard fallback: W accelerates, S brakes. These double as air pitch,
-                // which is fine because ground and air are exclusive states.
+                // Keyboard fallback: W accelerates, S brakes.
                 if (keys.wKey.isPressed) throttle = 1f;
                 if (keys.sKey.isPressed) brake = 1f;
             }
@@ -263,14 +258,12 @@ namespace FiftyFifty.Board
                                   || (keys != null && keys[PowerslideKey].isPressed);
 
             left = ApplyDeadzone(Vector2.ClampMagnitude(left, 1f));
-            right = ApplyDeadzone(Vector2.ClampMagnitude(right, 1f));
             _debugLeftStick = left;
             _debugThrottle = throttle;
 
             var state = new BoardInputState
             {
                 Steer = left.x,
-                Attitude = new Vector2(left.x, InvertAttitudePitch ? -left.y : left.y),
                 Throttle = Mathf.Clamp01(throttle),
                 Brake = Mathf.Clamp01(brake),
                 PopPressed = _popLatched,
@@ -279,7 +272,6 @@ namespace FiftyFifty.Board
                 PowerslideHeld = powerslideHeld,
                 TrickSlot = _trickSlotLatched,
                 HeadingFlipPressed = _headingFlipLatched,
-                CameraLook = right,
             };
 
             _popLatched = false;
@@ -306,7 +298,8 @@ namespace FiftyFifty.Board
 
         /// <summary>
         /// Camera stick, read without consuming the one-shot latches. The camera runs in
-        /// LateUpdate and must never eat a push or an ollie by calling Read.
+        /// LateUpdate and must never eat an ollie or a trick by calling Read. Not part of
+        /// <see cref="BoardInputState"/>: the camera is presentation, not simulation.
         /// </summary>
         public Vector2 PeekCameraLook()
         {

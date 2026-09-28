@@ -701,7 +701,7 @@ namespace FiftyFifty.Board
         /// </summary>
         private void SpinInAir(float dt)
         {
-            float delta = _input.Attitude.x * AirYawRate * dt;
+            float delta = _input.Steer * AirYawRate * dt;
             _heading += delta;
             _airYawTurns += delta / 360f;
         }

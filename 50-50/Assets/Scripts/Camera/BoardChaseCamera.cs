@@ -122,7 +122,7 @@ namespace FiftyFifty.CameraRig
             float dt = Time.deltaTime;
 
             // Read the stick without consuming the board's input latches: the camera must
-            // never eat a push or an ollie. BoardInputSource.Read clears one-shots, so the
+            // never eat an ollie or a trick. BoardInputSource.Read clears one-shots, so the
             // camera reads the device separately via whatever the source exposes publicly.
             Vector2 look = CameraLook();
 
