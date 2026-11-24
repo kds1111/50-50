@@ -203,12 +203,9 @@ namespace FiftyFifty.EditorTools
             Object.DestroyImmediate(band.GetComponent<CapsuleCollider>());
             Paint(band, new Color(0.15f, 0.15f, 0.18f));
 
-            var audio = root.AddComponent<AudioSource>();
-            audio.playOnAwake = false;
-            audio.spatialBlend = 1f;
-
+            // No AudioSource: the ball's sounds play through SplitScreenAudio, heard from every
+            // player's view.
             ball.Visual = mesh.transform;
-            ball.Audio = audio;
 
             return ball;
         }

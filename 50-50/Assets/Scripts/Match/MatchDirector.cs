@@ -7,6 +7,7 @@ using FiftyFifty.CameraRig;
 using FiftyFifty.Scoring;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace FiftyFifty.Match
 {
@@ -73,6 +74,21 @@ namespace FiftyFifty.Match
         [Tooltip("Plays again once the clock has run out. Start on either pad does the same.")]
         public Key RestartKey = Key.Enter;
 
+        [Tooltip("Back to the start menu from the full-time screen. Select / Back on a pad does " +
+                 "the same. Only when the menu loaded this scene.")]
+        public Key MenuKey = Key.Escape;
+
+        [Header("Readout sizes")]
+        [Tooltip("The match clock, as a percentage of screen height, so it reads the same in the " +
+                 "Game view and on a projector. 2.4 is the old fixed size at 1080p.")]
+        public float TimerSize = 6f;
+
+        [Tooltip("The countdown, GO and the full-time result, as a percentage of screen height.")]
+        public float BannerSize = 9f;
+
+        [Tooltip("The play-again / menu line under the result, as a percentage of screen height.")]
+        public float HintSize = 3f;
+
         [Header("Split screen")]
         [Tooltip("Top and bottom. Off puts the players side by side. Live: flip it while " +
                  "playing and both views and both readouts move with it (#30).")]
@@ -109,6 +125,7 @@ namespace FiftyFifty.Match
         private Vector3 _playerOneStart;
         private float _playerOneStartYaw;
         private bool _restartRequested;
+        private bool _menuRequested;
         private float _goShownUntil = -1f;
         private string _result;
         // Nullable on purpose: false would mean "already laid out side by side", which is
@@ -116,8 +133,12 @@ namespace FiftyFifty.Match
         private bool? _splitApplied;
         private GUIStyle _huge;
         private GUIStyle _mid;
+        private GUIStyle _timerStyle;
 
         public MatchPhase Phase => _flow.Phase;
+
+        /// <summary>Time left in the countdown or the post-goal pause. What the countdown shows.</summary>
+        public float PhaseRemaining => _flow.PhaseRemaining;
 
         /// <summary>
         /// Whether a goal counts right now (#29): the flow's own answer, and nothing else.
@@ -160,6 +181,15 @@ namespace FiftyFifty.Match
 
         private void Start()
         {
+            // The start menu's choice beats the Inspector, but only when the menu did the loading:
+            // pressing Play in this scene directly still plays it exactly as tuned.
+            if (MatchLaunch.FromMenu)
+            {
+                Mode = MatchLaunch.Mode;
+                TimerEnabled = MatchLaunch.TimerEnabled;
+                MatchMinutes = MatchLaunch.MatchMinutes;
+            }
+
             if (PlayerOne == null)
             {
                 PlayerOne = FindFirstObjectByType<BoardController>();
@@ -215,6 +245,25 @@ namespace FiftyFifty.Match
             }
 
             _restartRequested |= pressed;
+
+            if (!MatchLaunch.FromMenu || _menuRequested)
+            {
+                return;
+            }
+
+            bool menu = keys != null && MenuKey != Key.None && keys[MenuKey].wasPressedThisFrame;
+
+            foreach (Gamepad pad in Gamepad.all)
+            {
+                menu |= pad.selectButton.wasPressedThisFrame;
+            }
+
+            if (menu)
+            {
+                // A scene load, not a match change, so it does not wait for the tick.
+                _menuRequested = true;
+                SceneManager.LoadScene(MatchLaunch.MenuScene);
+            }
         }
 
         private void FixedUpdate()
@@ -484,7 +533,8 @@ namespace FiftyFifty.Match
             copy.InputSource = target.GetComponent<BoardInputSource>();
             copy.Board = target.GetComponent<BoardController>();
 
-            // One listener per scene. Player one keeps it.
+            // One listener per scene, and it belongs to SplitScreenAudio: every camera is heard
+            // through it rather than through a listener of its own.
             // Disabled at once: Destroy waits for the end of the frame, and two live listeners for
             // even one frame is a warning in the console.
             if (copy.TryGetComponent(out AudioListener listener))
@@ -589,15 +639,15 @@ namespace FiftyFifty.Match
                 return;
             }
 
-            _huge ??= new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
-            };
+            _huge ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _mid ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _timerStyle ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
 
-            _mid ??= new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
-            };
+            // Every pass, so the sizes are live in the Inspector. Each rect below is sized from
+            // its font, so a bigger number never clips.
+            _huge.fontSize = FontPixels(BannerSize);
+            _mid.fontSize = FontPixels(HintSize);
+            _timerStyle.fontSize = FontPixels(TimerSize);
 
             string big = null;
 
@@ -624,18 +674,26 @@ namespace FiftyFifty.Match
                 string clock = $"{seconds / 60}:{seconds % 60:00}";
 
                 // On the seam between the halves in a top/bottom split; top centre otherwise.
-                float y = Mode == MatchMode.MatchPlay && SplitTopBottom ? (Screen.height * 0.5f) - 20f : 8f;
-                GUI.Label(new Rect(0f, y, Screen.width, 40f), clock, _mid);
+                float h = _timerStyle.fontSize * 1.4f;
+                float y = Mode == MatchMode.MatchPlay && SplitTopBottom ? (Screen.height - h) * 0.5f : 8f;
+                GUI.Label(new Rect(0f, y, Screen.width, h), clock, _timerStyle);
             }
 
             if (_flow.Phase == MatchPhase.Over)
             {
                 var whole = new Rect(0f, 0f, Screen.width, Screen.height);
-                GUI.Label(new Rect(whole.x, whole.center.y - 70f, whole.width, 80f), _result ?? ResultLine(), _huge);
-                GUI.Label(new Rect(whole.x, whole.center.y + 20f, whole.width, 40f),
-                    "Enter / Start — play again", _mid);
+                float resultH = _huge.fontSize * 1.4f;
+                float hintH = _mid.fontSize * 1.6f;
+                GUI.Label(new Rect(whole.x, whole.center.y - resultH, whole.width, resultH), _result ?? ResultLine(), _huge);
+                string again = MatchLaunch.FromMenu
+                    ? "Enter / Start — play again     Esc / Select — menu"
+                    : "Enter / Start — play again";
+                GUI.Label(new Rect(whole.x, whole.center.y + (hintH * 0.25f), whole.width, hintH), again, _mid);
             }
         }
+
+        private static int FontPixels(float percentOfScreen) =>
+            Mathf.Max(1, Mathf.RoundToInt(Screen.height * percentOfScreen / 100f));
 
         private static Rect ToPixels(Rect normalised) => new(
             normalised.x * Screen.width,

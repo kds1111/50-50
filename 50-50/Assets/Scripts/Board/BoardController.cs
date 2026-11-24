@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace FiftyFifty.Board
 {
@@ -16,10 +15,11 @@ namespace FiftyFifty.Board
     /// than an argument with the solver.
     ///
     /// Model:
-    ///   - Constant acceleration on the right trigger. The push is an animation over it.
-    ///   - Rail-like grip: sideways velocity is scrubbed, not simulated per truck.
-    ///   - One direction. No fakie/switch stance.
-    ///   - Instant ollie, single height, on A.
+    ///   - Constant acceleration on the right trigger.
+    ///   - Grip: sideways velocity is scrubbed, not simulated per truck, and drops for a
+    ///     crooked landing or a held powerslide (#18).
+    ///   - No switch stance. A lead-end flag picks which end of the board drives (#19).
+    ///   - Instant ollie, single height.
     ///   - In the air: yaw only. The board stays flat and lands flat.
     ///   - On the ground: the board follows the slope it is riding.
     ///   - Roll is visual only, on the deck mesh, and never touches physics.
@@ -53,8 +53,8 @@ namespace FiftyFifty.Board
         public float SpringStrength = 140f;
 
         [Tooltip("Bounce absorption. Critical damping is roughly 2 x sqrt(SpringStrength) " +
-                 "(~19 at strength 90). Deliberately above that: overdamped never bounces, " +
-                 "it just settles. Lower it toward 19 if the board feels sluggish on bumps.")]
+                 "(~24 at strength 140). Keep it at or above that: overdamped never bounces, " +
+                 "it just settles. Below it the board rings on bumps.")]
         public float SpringDamper = 24f;
 
         [Tooltip("Extra reach below full extension where a wheel still counts as touching, " +
@@ -132,8 +132,9 @@ namespace FiftyFifty.Board
                  "skates on every touchdown.")]
         public float SlideDeadzoneDegrees = 15f;
 
-        [Tooltip("Angle at which the slide is at full strength. Beyond it nothing gets worse — " +
-                 "landing sideways and landing backwards slide the same.")]
+        [Tooltip("Angle between the leading end and the direction of travel at which the slide " +
+                 "is at full strength. Measured from the lead end (#19), so 90 — fully sideways — " +
+                 "is the most crooked a landing can be, and a clean 180 does not slide at all.")]
         public float SlideFullAngleDegrees = 90f;
 
         [Tooltip("Sideways grip at a full-strength slide, against SidewaysGrip when hooked up. " +
@@ -253,7 +254,6 @@ namespace FiftyFifty.Board
         [Tooltip("Deck mesh, leaned into turns. VISUAL ONLY — never affects physics or heading.")]
         public Transform DeckVisual;
 
-
         [Tooltip("How far the deck tips into a full-lock turn, in degrees.")]
         public float LeanAngle = 14f;
 
@@ -349,13 +349,9 @@ namespace FiftyFifty.Board
             : !_grounded && Mathf.Abs(_airYawTurns) >= TrickYawTurnsThreshold;
 
         /// <summary>
-        /// Set by BoardTrickController while it is enabled, and null otherwise.
-        ///
-        /// The expression above is the stand-in #7 shipped: airborne with enough accumulated
-        /// yaw. #6 rule 12 replaced it rather than refined it — only a NAMED trick makes a
-        /// player punishable, and a pure spin never does — so the two are not approximations of
-        /// each other. Keeping the stand-in as the fallback is what makes the trick component
-        /// removable without changing how the ball behaves in a scene that never had it.
+        /// Set by BoardTrickController while it is enabled, and null otherwise. Null falls back
+        /// to the yaw expression in <see cref="InTrick"/>, which is what makes the trick
+        /// component removable without changing how the ball behaves in a scene without it.
         /// </summary>
         [System.NonSerialized] public System.Func<bool> NamedTrickTag;
 
@@ -371,7 +367,6 @@ namespace FiftyFifty.Board
         /// </summary>
         [System.NonSerialized] public Quaternion TrickVisualRotation = Quaternion.identity;
 
-
         /// <summary>Grip is below normal: either a crooked landing or a held powerslide.</summary>
         public bool Sliding => _grip < SidewaysGrip - 0.001f;
 
@@ -381,13 +376,14 @@ namespace FiftyFifty.Board
         /// <summary>Sideways grip in force this tick, for readouts.</summary>
         public float Grip => _grip;
 
-        /// <summary>Degrees between the nose and the direction of travel. 0 when barely moving.</summary>
+        /// <summary>Degrees between the leading end and the direction of travel. 0 when barely
+        /// moving. Measured from the lead end, so rolling tail-first in a straight line reads 0.</summary>
         public float SlipAngle
         {
             get
             {
                 Vector3 flat = Vector3.ProjectOnPlane(_rb != null ? _rb.linearVelocity : Vector3.zero, Vector3.up);
-                return flat.magnitude < 0.2f ? 0f : Vector3.Angle(Vector3.ProjectOnPlane(_forward, Vector3.up), flat);
+                return flat.magnitude < 0.2f ? 0f : Vector3.Angle(Vector3.ProjectOnPlane(_forward * _leadEnd, Vector3.up), flat);
             }
         }
 
@@ -399,20 +395,36 @@ namespace FiftyFifty.Board
         /// caller would silently eat an ollie or a punch.</summary>
         public BoardInputState LastInput => _input;
 
-        /// <summary>Scales top speed from outside. Carrying the ball costs speed (#7).</summary>
+        // The four below are written from outside by two owners: BallHandler every tick for the
+        // carry debuffs (#7), and BoardTrickController during a knockdown, which zeroes the
+        // board and re-asserts over the handler each step.
+
+        /// <summary>Scales top speed from outside: the carry debuff, or 0 while knocked down.</summary>
         [System.NonSerialized] public float ExternalTopSpeedScale = 1f;
 
         /// <summary>Scales steering from outside, same idea.</summary>
         [System.NonSerialized] public float ExternalTurnScale = 1f;
 
-        /// <summary>Set from outside to forbid the ollie — one of the carry debuffs on #7.</summary>
+        /// <summary>Set from outside to forbid the ollie: a carry debuff, or a knockdown.</summary>
         [System.NonSerialized] public bool OllieBlocked;
 
         /// <summary>
         /// Set from outside when tricks performed right now must not be credited. Nothing in
-        /// this class reads it; it is here so the classifier on #6 has one place to look.
+        /// this class reads it; PlayerBank does, so the bank has one place to look.
         /// </summary>
         [System.NonSerialized] public bool TrickCreditBlocked;
+
+        /// <summary>
+        /// The board just popped. Raised inside the physics step, for presentation (sound) only:
+        /// a listener must not change the board.
+        /// </summary>
+        public event System.Action Popped;
+
+        /// <summary>
+        /// The board just touched down — the ground or a rail — with the seconds it spent in the
+        /// air. Raised inside the physics step, for presentation only.
+        /// </summary>
+        public event System.Action<float> TouchedDown;
 
         private Rigidbody _rb;
         private PhysicsScene _physicsScene;
@@ -469,7 +481,6 @@ namespace FiftyFifty.Board
                 DeckVisual = transform.Find("BoardMesh") ?? transform.Find("Deck");
             }
 
-
             _spawnPosition = transform.position;
             _grip = SidewaysGrip;
             _spawnHeading = transform.eulerAngles.y;
@@ -488,7 +499,6 @@ namespace FiftyFifty.Board
         /// </summary>
         public void SimulateTick(float dt)
         {
-
             _input = InputSource != null ? InputSource.Read() : default;
 
             if (Frozen)
@@ -693,7 +703,6 @@ namespace FiftyFifty.Board
             _heading += _input.Steer * turnRate * ExternalTurnScale * speedFactor * direction * dt;
         }
 
-        /// <summary>In the air the heading keeps turning, which is all a 180 is.</summary>
         /// <summary>
         /// In the air the heading keeps turning, which is all a 180 is. The board rotates for
         /// real — wheels, collider and mesh together — because a board that looked turned but
@@ -893,12 +902,6 @@ namespace FiftyFifty.Board
         }
 
         /// <summary>
-        /// How crooked was that landing? The angle between the nose and the direction of travel
-        /// decides how long the board slides, how little grip it has, and how much sideways speed
-        /// it loses on touchdown. Landing backwards is simply the far end of the same scale — for
-        /// now. Whether it should instead leave the rider switch is #19.
-        /// </summary>
-        /// <summary>
         /// Pick which end of the board leads, from the way it is actually travelling.
         ///
         /// The board is never rotated to suit. It rolls along its wheels wherever a spin left
@@ -928,6 +931,15 @@ namespace FiftyFifty.Board
             _leadEnd = Vector3.Dot(nose, flat.normalized) >= 0f ? 1f : -1f;
         }
 
+        /// <summary>
+        /// How crooked was that landing? The angle between the leading end and the direction of
+        /// travel decides how long the board slides, how little grip it has, and how much
+        /// sideways speed it loses on touchdown.
+        ///
+        /// Runs after <see cref="PickLeadEnd"/>, so the angle is at most 90: a clean 180 lands
+        /// tail-first with nothing to slide, exactly as #19 settled. Measuring from the nose
+        /// instead read every landed 180 as the most crooked landing possible.
+        /// </summary>
         private void BeginLandingSlide()
         {
             if (!LandingSlideEnabled)
@@ -943,14 +955,14 @@ namespace FiftyFifty.Board
                 return;
             }
 
-            Vector3 nose = Vector3.ProjectOnPlane(_forward, _groundNormal);
+            Vector3 lead = Vector3.ProjectOnPlane(_forward * _leadEnd, _groundNormal);
 
-            if (nose.sqrMagnitude < 0.0001f)
+            if (lead.sqrMagnitude < 0.0001f)
             {
                 return;
             }
 
-            float angle = Vector3.Angle(nose, flat);
+            float angle = Vector3.Angle(lead, flat);
             float span = Mathf.Max(0.01f, SlideFullAngleDegrees - SlideDeadzoneDegrees);
             float crooked = Mathf.Clamp01((angle - SlideDeadzoneDegrees) / span);
 
@@ -984,6 +996,8 @@ namespace FiftyFifty.Board
             _popIgnoreTimer = PopGroundIgnoreTime;
             _grounded = false;
             _airYawTurns = 0f;
+
+            Popped?.Invoke();
         }
 
         /// <summary>
@@ -1047,6 +1061,7 @@ namespace FiftyFifty.Board
 
         private void OnTouchdown(bool landingSlide)
         {
+            float airTime = _timeInAir;
             _settleTimer = LandingSettleTime;
             _timeInAir = 0f;
             _landedYawTurns = _airYawTurns;
@@ -1063,6 +1078,8 @@ namespace FiftyFifty.Board
             // fired in the same step at a force computed from the impact speed that had just
             // been cancelled — which is what launched the board back up. The suspension alone
             // absorbs the landing now, and cannot overshoot.
+
+            TouchedDown?.Invoke(airTime);
         }
 
         /// <summary>Visual lean only. Outside the physics step because it changes nothing.</summary>
@@ -1080,29 +1097,15 @@ namespace FiftyFifty.Board
         }
 
         /// <summary>
-        /// Put the board down somewhere specific, facing a given heading. Used by the bail
-        /// recovery on #6, which respawns at the NEAREST safe point rather than at spawn — a
-        /// fixed spawn would cost a bailed player the bank and the play, and nobody would
-        /// attempt a trick near a goal.
+        /// Put the board down somewhere specific, stopped, facing a given heading. Used by the
+        /// bail recovery (#25: where you fell, or a safe point as the fallback) and by the
+        /// kickoff reset (#24). The board's own spawn is left alone.
         /// </summary>
         public void RespawnAt(Vector3 position, float heading)
         {
-            Vector3 previousSpawn = _spawnPosition;
-            float previousHeading = _spawnHeading;
-
-            _spawnPosition = position;
-            _spawnHeading = heading;
-            Respawn();
-
-            _spawnPosition = previousSpawn;
-            _spawnHeading = previousHeading;
-        }
-
-        public void Respawn()
-        {
             _rb.linearVelocity = Vector3.zero;
             _rb.angularVelocity = Vector3.zero;
-            _heading = _spawnHeading;
+            _heading = heading;
             _surfaceUp = Vector3.up;
             _reverseHoldTimer = 0f;
             _slideTimer = 0f;
@@ -1116,11 +1119,17 @@ namespace FiftyFifty.Board
             _wobbleOffset = 0f;
             _disturbedTimer = 0f;
 
-            Quaternion upright = Quaternion.Euler(0f, _spawnHeading, 0f);
-            _rb.position = _spawnPosition;
+            Quaternion upright = Quaternion.Euler(0f, heading, 0f);
+            _rb.position = position;
             _rb.rotation = upright;
-            transform.SetPositionAndRotation(_spawnPosition, upright);
+            transform.SetPositionAndRotation(position, upright);
             _timeInAir = 0f;
+        }
+
+        /// <summary>Back to where the board started the scene: the debug reset, and the bail's last resort when no safe point exists.</summary>
+        public void Respawn()
+        {
+            RespawnAt(_spawnPosition, _spawnHeading);
         }
 
         private void OnDrawGizmosSelected()

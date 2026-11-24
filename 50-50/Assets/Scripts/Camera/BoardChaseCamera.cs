@@ -1,3 +1,4 @@
+using FiftyFifty.Audio;
 using FiftyFifty.Board;
 using UnityEngine;
 
@@ -111,6 +112,12 @@ namespace FiftyFifty.CameraRig
             transform.position = Target.position + (_heading * Offset);
             transform.LookAt(Target.position + (Vector3.up * LookAtHeight));
         }
+
+        // Every chase camera is a player's ears as well as their eyes: game sound is heard from
+        // each one and summed (see SplitScreenAudio).
+        private void OnEnable() => SplitScreenAudio.AddEar(transform);
+
+        private void OnDisable() => SplitScreenAudio.RemoveEar(transform);
 
         private void LateUpdate()
         {

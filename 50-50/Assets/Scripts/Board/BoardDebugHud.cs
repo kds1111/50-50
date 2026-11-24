@@ -46,6 +46,15 @@ namespace FiftyFifty.Board
         [Tooltip("The controls cheat-sheet. Off in split-screen, where it would fill half the screen.")]
         public bool ShowControls = true;
 
+        [Header("Score readout size")]
+        [Tooltip("The bank and score line, as a percentage of screen height, so it reads the same " +
+                 "in the Game view and on a projector. 2.4 is the old fixed size at 1080p.")]
+        public float ScoreSize = 4.5f;
+
+        [Tooltip("The opponent's line and the last bank event under the score, as a percentage of " +
+                 "screen height.")]
+        public float ScoreDetailSize = 2.5f;
+
         /// <summary>Shared by every readout, so H flips both halves together.</summary>
         public static bool ShowDebug = true;
 
@@ -53,6 +62,8 @@ namespace FiftyFifty.Board
 
         private GUIStyle _big;
         private GUIStyle _small;
+        private GUIStyle _score;
+        private GUIStyle _scoreDetail;
 
         private void Update()
         {
@@ -85,6 +96,12 @@ namespace FiftyFifty.Board
 
             _big ??= new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold };
             _small ??= new GUIStyle(GUI.skin.label) { fontSize = 14 };
+            _score ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
+            _scoreDetail ??= new GUIStyle(GUI.skin.label);
+
+            // Every pass, so the sizes are live in the Inspector.
+            _score.fontSize = Mathf.Max(1, Mathf.RoundToInt(Screen.height * ScoreSize / 100f));
+            _scoreDetail.fontSize = Mathf.Max(1, Mathf.RoundToInt(Screen.height * ScoreDetailSize / 100f));
 
             if (Bank == null)
             {
@@ -105,17 +122,17 @@ namespace FiftyFifty.Board
             GUILayout.BeginArea(new Rect(
                 region.x + 18f,
                 region.y + 18f,
-                Mathf.Min(560f, region.width - 36f),
+                Mathf.Max(0f, region.width - 36f),
                 Mathf.Max(0f, region.height - 36f)));
 
             if (Bank != null && Bank.isActiveAndEnabled)
             {
                 // Bank first and biggest: it is the number the whole game is about, and the
                 // player has to be able to read it at speed (#21).
-                GUILayout.Label($"BANK x{Bank.Bank:0.00}     SCORE {Bank.Score:0.00}", _big);
+                GUILayout.Label($"BANK x{Bank.Bank:0.00}     SCORE {Bank.Score:0.00}", _score);
                 GUILayout.Label(
                     Bank.SecondsSinceEvent < BankEventSeconds ? Bank.LastEvent : " ",
-                    _small);
+                    _scoreDetail);
 
                 // The opponent can see your multiplier (#8), and you can see theirs: it is what
                 // makes them choose between hunting you and playing the ball.
@@ -123,7 +140,7 @@ namespace FiftyFifty.Board
 
                 if (opponent != null)
                 {
-                    GUILayout.Label($"OPP  x{opponent.Bank:0.00}     {opponent.Score:0.00}", _small);
+                    GUILayout.Label($"OPP  x{opponent.Bank:0.00}     {opponent.Score:0.00}", _scoreDetail);
                 }
 
                 GUILayout.Space(6);

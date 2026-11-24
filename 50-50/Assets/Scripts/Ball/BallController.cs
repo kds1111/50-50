@@ -1,3 +1,4 @@
+using FiftyFifty.Audio;
 using UnityEngine;
 
 namespace FiftyFifty.Ball
@@ -65,11 +66,22 @@ namespace FiftyFifty.Ball
         public float ScaleSpeed = 0.12f;
 
         [Header("Audio (hooks — drop clips in, none ship)")]
-        public AudioSource Audio;
         public AudioClip GrabClip;
         public AudioClip ReleaseClip;
         public AudioClip PunchClip;
         public AudioClip FumbleClip;
+
+        [Tooltip("Hitting anything: floor, wall, rail or a player.")]
+        public AudioClip BounceClip;
+
+        [Tooltip("Impact speed, m/s, below which a bounce is silent, so a ball settling or " +
+                 "rolling over a seam does not chatter.")]
+        public float BounceMinSpeed = 1.5f;
+
+        [Tooltip("Impact speed, m/s, at which a bounce is at full volume.")]
+        public float BounceFullSpeed = 15f;
+
+        [Range(0f, 1f)] public float Volume = 1f;
 
         [Header("Debug (read-only)")]
         [SerializeField] private bool _carried;
@@ -110,11 +122,6 @@ namespace FiftyFifty.Ball
             if (Visual == null)
             {
                 Visual = transform.childCount > 0 ? transform.GetChild(0) : null;
-            }
-
-            if (Audio == null)
-            {
-                Audio = GetComponent<AudioSource>();
             }
 
             _spawnPosition = transform.position;
@@ -257,12 +264,22 @@ namespace FiftyFifty.Ball
             ResetTo(_spawnPosition);
         }
 
-        public void Play(AudioClip clip)
+        /// <summary>Heard from every player's view (split screen), from where the ball is.</summary>
+        public void Play(AudioClip clip, float volume = 1f)
         {
-            if (Audio != null && clip != null)
+            SplitScreenAudio.PlayAt(clip, Position, Volume * volume);
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            float speed = collision.relativeVelocity.magnitude;
+
+            if (BounceClip == null || speed < BounceMinSpeed)
             {
-                Audio.PlayOneShot(clip);
+                return;
             }
+
+            Play(BounceClip, Mathf.InverseLerp(BounceMinSpeed, Mathf.Max(BounceMinSpeed + 0.01f, BounceFullSpeed), speed));
         }
 
         /// <summary>Shrink and re-grow. Visual only, so it lives outside the physics step.</summary>
