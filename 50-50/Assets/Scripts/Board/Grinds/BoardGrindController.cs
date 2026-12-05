@@ -394,6 +394,12 @@ namespace FiftyFifty.Board.Grinds
                 ? Vector3.zero
                 : Vector3.Cross(Vector3.up, _line.Dir) * (_approachSide * FallOffSideSpeed);
 
+            // Off a coping, cleanly: tip back in to the ramp rather than falling onto it flat.
+            if (clean && _rail != null && _rail.TryGetComponent(out RampCoping coping))
+            {
+                board.RequestRampHold(coping.FaceUp);
+            }
+
             Release(side);
 
             string result = outcome switch

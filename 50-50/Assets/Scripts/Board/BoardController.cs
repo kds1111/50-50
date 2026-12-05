@@ -188,8 +188,37 @@ namespace FiftyFifty.Board
         [Tooltip("How quickly the board tilts to match the ground it is riding. Higher = snappier.")]
         public float SlopeFollowSpeed = 12f;
 
-        [Tooltip("Steepest slope the board will tilt to match, in degrees.")]
+        [Tooltip("Steepest slope the board will tilt to match, in degrees. Past this it levels off " +
+                 "and loses the surface. For quarter pipes that reach vertical, use 89 (not 90: at " +
+                 "exactly vertical there is no 'up the wall' to face).")]
         public float MaxSlopeAngle = 60f;
+
+        [Tooltip("Leaving a steep ramp into the air, keep the ramp's angle until landing instead of " +
+                 "levelling off, so the board drops back onto the face lined up with it. Spins turn " +
+                 "the board flat against the face. Also tips the board back in after a coping grind.")]
+        public bool HoldRampAngleInAir = true;
+
+        [Tooltip("Steepness, degrees, the board must be leaving from for it to keep the ramp's angle " +
+                 "in the air. Shallower take-offs level off as usual.")]
+        public float HoldRampMinAngle = 50f;
+
+        [Tooltip("Metres below its take-off height the board may fall while holding the ramp's angle. " +
+                 "Further, and it missed the ramp: it levels off before reaching the floor.")]
+        public float HoldRampDropBelow = 1.5f;
+
+        [Tooltip("Longest the board holds the ramp's angle in one jump, in seconds, whatever happens.")]
+        public float HoldRampMaxSeconds = 3f;
+
+        [Tooltip("Leaving a steep ramp going up, how much of the speed carrying the board over the " +
+                 "top is taken away, so it goes straight up and drops back in as off a real quarter " +
+                 "pipe. 1: all of it. 0: none, the board keeps its forward drift. Speed along the " +
+                 "ramp, sideways, is never touched. Also how much an ollie on a steep face pops up " +
+                 "rather than out from the face.")]
+        [Range(0f, 1f)] public float StraightenVertAir = 1f;
+
+        [Tooltip("Steepness, degrees, the board must be leaving from for its air to be straightened. " +
+                 "Below it, ramps launch you forward as usual — a kicker should.")]
+        public float StraightenMinAngle = 60f;
 
         [Header("Ollie")]
         [Tooltip("Upward speed added by an ollie, in m/s.")]
@@ -431,6 +460,13 @@ namespace FiftyFifty.Board
         private BoardInputState _input;
         private Vector3 _groundNormal = Vector3.up;
         private Vector3 _surfaceUp = Vector3.up;
+        private bool _holdingRampAngle;
+        private bool _groundedLastOrientation;
+        private Vector3 _holdUp = Vector3.up;
+        private float _holdTakeoffY;
+        private float _holdSeconds;
+        private bool _hasPendingHold;
+        private Vector3 _pendingHoldUp = Vector3.up;
         private float _popTimer;
         private float _popIgnoreTimer;
         private float _settleTimer;
@@ -544,6 +580,11 @@ namespace FiftyFifty.Board
                 }
                 else
                 {
+                    if (wasGrounded)
+                    {
+                        StraightenTakeoff();
+                    }
+
                     EndTraction();
                     _timeInAir += dt;
                     SpinInAir(dt);
@@ -920,14 +961,18 @@ namespace FiftyFifty.Board
         /// </summary>
         private void PickLeadEnd()
         {
-            Vector3 flat = Vector3.ProjectOnPlane(_rb.linearVelocity, Vector3.up);
+            // Along the surface touched, not the flat world: dropping back into a quarter pipe the
+            // travel is almost straight down, which flattened to nothing and left the lead end
+            // pointing up the face, so the landing slide read a clean fakie re-entry as fully
+            // crooked. On flat ground this is the same answer as before.
+            Vector3 flat = Vector3.ProjectOnPlane(_rb.linearVelocity, _groundNormal);
 
             if (flat.magnitude < LeadEndMinSpeed)
             {
                 return;
             }
 
-            Vector3 nose = Quaternion.Euler(0f, _heading, 0f) * Vector3.forward;
+            Vector3 nose = Vector3.ProjectOnPlane(_rb.rotation * Vector3.forward, _groundNormal);
             _leadEnd = Vector3.Dot(nose, flat.normalized) >= 0f ? 1f : -1f;
         }
 
@@ -990,7 +1035,18 @@ namespace FiftyFifty.Board
 
             Vector3 velocity = _rb.linearVelocity;
             velocity -= Vector3.Project(velocity, _groundNormal);
-            _rb.linearVelocity = velocity + (_groundNormal * PopVelocity);
+
+            // On a steep face the pop goes up rather than out, so an ollie on vert goes higher
+            // and comes back to the face instead of throwing the board across the floor.
+            Vector3 pop = _groundNormal;
+
+            if (StraightenVertAir > 0f && Vector3.Angle(Vector3.up, _groundNormal) >= StraightenMinAngle)
+            {
+                pop = Vector3.Lerp(_groundNormal, Vector3.up, StraightenVertAir).normalized;
+            }
+
+            _rb.linearVelocity = velocity + (pop * PopVelocity);
+            StraightenTakeoff();
 
             _popTimer = PopCooldown;
             _popIgnoreTimer = PopGroundIgnoreTime;
@@ -1008,16 +1064,46 @@ namespace FiftyFifty.Board
         {
             Vector3 targetUp = Vector3.up;
 
-            if (_grounded && Vector3.Angle(Vector3.up, _groundNormal) <= MaxSlopeAngle)
+            if (_grounded)
             {
-                targetUp = _groundNormal;
+                _holdingRampAngle = false;
+
+                if (Vector3.Angle(Vector3.up, _groundNormal) <= MaxSlopeAngle)
+                {
+                    targetUp = _groundNormal;
+                }
             }
+            else
+            {
+                if (_groundedLastOrientation)
+                {
+                    BeginRampHold();
+                }
+
+                if (_holdingRampAngle)
+                {
+                    _holdSeconds += dt;
+
+                    // Fallen well below where it left, or held too long: it missed the ramp, so
+                    // level off before the floor arrives.
+                    if (_holdSeconds > HoldRampMaxSeconds || _rb.position.y < _holdTakeoffY - HoldRampDropBelow)
+                    {
+                        _holdingRampAngle = false;
+                    }
+                    else
+                    {
+                        targetUp = _holdUp;
+                    }
+                }
+            }
+
+            _groundedLastOrientation = _grounded;
 
             float followSpeed = _grounded ? SlopeFollowSpeed : AirFlattenSpeed;
             _surfaceUp = Vector3.Slerp(_surfaceUp, targetUp, Mathf.Clamp01(followSpeed * dt)).normalized;
 
             Vector3 headingForward = Quaternion.Euler(0f, _heading + _wobbleOffset, 0f) * Vector3.forward;
-            Vector3 forwardOnSurface = Vector3.ProjectOnPlane(headingForward, _surfaceUp);
+            Vector3 forwardOnSurface = OntoSurface(headingForward, _surfaceUp);
 
             if (forwardOnSurface.sqrMagnitude < 0.0001f)
             {
@@ -1025,6 +1111,92 @@ namespace FiftyFifty.Board
             }
 
             _rb.MoveRotation(Quaternion.LookRotation(forwardOnSurface.normalized, _surfaceUp));
+        }
+
+        /// <summary>
+        /// The heading laid onto a tilted surface, straight down the world's up axis, so that seen
+        /// from above it still points the same compass direction. On a near-vertical face any
+        /// heading into the face comes out pointing up it, which is what riding a quarter pipe
+        /// needs. Squaring it onto the surface instead turned a board on a steep face sideways,
+        /// because the part of the heading that pointed into the face was simply thrown away.
+        /// </summary>
+        private static Vector3 OntoSurface(Vector3 heading, Vector3 surfaceUp)
+        {
+            // Floor on the divisor: at exactly vertical there is no compass direction that maps up.
+            float rise = Mathf.Max(surfaceUp.y, 0.02f);
+            return heading - (Vector3.up * (Vector3.Dot(heading, surfaceUp) / rise));
+        }
+
+        /// <summary>
+        /// Off a steep face going up, take away the speed carrying the board over the top. A real
+        /// quarter pipe is vertical at the lip, so you go straight up and come straight back down;
+        /// a modelled one rarely quite is (Kenney's tops out near 83 degrees), and the few percent
+        /// of speed still heading over the top carries the board past the deck. Only speed into
+        /// the face goes: speed along it, and anything a pop added away from it, stays.
+        /// </summary>
+        private void StraightenTakeoff()
+        {
+            Vector3 velocity = _rb.linearVelocity;
+
+            if (StraightenVertAir <= 0f || velocity.y <= 0f || Vector3.Angle(Vector3.up, _surfaceUp) < StraightenMinAngle)
+            {
+                return;
+            }
+
+            // Into the face, flat: the way over the top.
+            Vector3 over = -Vector3.ProjectOnPlane(_surfaceUp, Vector3.up);
+
+            if (over.sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+
+            over.Normalize();
+            float toward = Vector3.Dot(velocity, over);
+
+            if (toward > 0f)
+            {
+                _rb.linearVelocity = velocity - (over * (toward * StraightenVertAir));
+            }
+        }
+
+        /// <summary>
+        /// The board just left the surface. Off a steep face, or out of a coping grind that asked
+        /// for it, it keeps that angle in the air until it lands.
+        /// </summary>
+        private void BeginRampHold()
+        {
+            Vector3 up = _surfaceUp;
+            bool hold;
+
+            if (_hasPendingHold)
+            {
+                // Out of a coping grind: tip back in, unless heading onto the deck behind it.
+                // A small allowance, so riding straight off the end of a coping still drops in.
+                up = _pendingHoldUp;
+                Vector3 intoPit = Vector3.ProjectOnPlane(up, Vector3.up);
+                hold = Vector3.Dot(Vector3.ProjectOnPlane(_rb.linearVelocity, Vector3.up), intoPit.normalized) >= -0.5f;
+                _hasPendingHold = false;
+            }
+            else
+            {
+                hold = Vector3.Angle(Vector3.up, up) >= HoldRampMinAngle;
+            }
+
+            _holdingRampAngle = HoldRampAngleInAir && hold;
+            _holdUp = up;
+            _holdTakeoffY = _rb.position.y;
+            _holdSeconds = 0f;
+        }
+
+        /// <summary>
+        /// Asked by a coping grind as it ends: on leaving, tip the board to this up direction (the
+        /// ramp face's) so it drops back in lined up, instead of falling onto the face flat.
+        /// </summary>
+        public void RequestRampHold(Vector3 faceUp)
+        {
+            _hasPendingHold = true;
+            _pendingHoldUp = faceUp.normalized;
         }
 
         /// <summary>
@@ -1107,6 +1279,8 @@ namespace FiftyFifty.Board
             _rb.angularVelocity = Vector3.zero;
             _heading = heading;
             _surfaceUp = Vector3.up;
+            _holdingRampAngle = false;
+            _hasPendingHold = false;
             _reverseHoldTimer = 0f;
             _slideTimer = 0f;
             _powerslideRecoveryTimer = 0f;
