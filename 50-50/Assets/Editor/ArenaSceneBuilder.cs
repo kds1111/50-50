@@ -60,9 +60,9 @@ namespace FiftyFifty.EditorTools
         /// </summary>
         private const float Scale = 1.25f;
 
-        private const float HalfWidth = 17f * Scale;
-        private const float HalfLength = 38f * Scale;
-        private const float WallHeight = 4f * Scale;
+        internal const float HalfWidth = 17f * Scale;
+        internal const float HalfLength = 38f * Scale;
+        internal const float WallHeight = 4f * Scale;
 
         [MenuItem("50-50/Rebuild Arena Scene")]
         public static void Build()

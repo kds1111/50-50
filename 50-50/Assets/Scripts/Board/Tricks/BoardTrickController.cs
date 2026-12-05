@@ -202,7 +202,9 @@ namespace FiftyFifty.Board.Tricks
         private void Awake()
         {
             _board = GetComponent<BoardController>();
-            _renderers = GetComponentsInChildren<Renderer>(true);
+            // Only what is meant to be seen. A renderer switched off on purpose (a placeholder
+            // hidden under a real model) must stay off when the knockdown flash ends.
+            _renderers = Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r.enabled);
             RebuildDefinitions();
         }
 
