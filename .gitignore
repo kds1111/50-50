@@ -2,6 +2,8 @@
 # Unity project living in any subfolder (e.g. 50-50/Library/).
 [Ll]ibrary/
 [Tt]emp/
+# ...but not the placeholder sound clips, which live in a folder that happens to be called Temp.
+!/50-50/Assets/Audio_assets/Temp/
 [Oo]bj/
 [Bb]uild/
 [Bb]uilds/

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -38,7 +39,8 @@ namespace FiftyFifty.Audio
                  "two-player match as alone. Off: a sound near both players is up to twice as loud.")]
         public bool DivideByPlayerCount = true;
 
-        [Tooltip("Mixer group every sound plays through. Empty plays straight to the listener.")]
+        [Tooltip("Mixer group for any sound whose component names none of its own. Empty plays " +
+                 "straight to the listener.")]
         public AudioMixerGroup Output;
 
         [Header("Placement")]
@@ -85,6 +87,7 @@ namespace FiftyFifty.Audio
             public Transform Follow;
 
             internal AudioClip Clip;
+            internal AudioMixerGroup Group;
             internal bool Spatial;
             internal bool Looping;
             internal bool Stopped;
@@ -93,8 +96,23 @@ namespace FiftyFifty.Audio
 
             public AudioClip PlayingClip => Clip;
 
+            /// <summary>The mixer group it plays through: its own, or the master Output.</summary>
+            public AudioMixerGroup MixerGroup => Group;
+
+            public bool IsLoop => Looping;
+
+            /// <summary>Flat (menu, countdown), not placed in the world.</summary>
+            public bool Is2D => !Spatial;
+
             public void Stop() => Stopped = true;
         }
+
+        /// <summary>Raised as any sound starts. For debugging what plays when.</summary>
+        public static event Action<Voice> Started;
+
+        /// <summary>Every sound playing now, loops included (a loop at volume 0 is still here).</summary>
+        public static IReadOnlyList<Voice> ActiveVoices =>
+            _instance != null ? _instance._active : (IReadOnlyList<Voice>)Array.Empty<Voice>();
 
         private static readonly List<Transform> Ears = new();
         private static SplitScreenAudio _instance;
@@ -113,6 +131,7 @@ namespace FiftyFifty.Audio
         {
             Ears.Clear();
             _instance = null;
+            Started = null;
             _quitting = false;
             Application.quitting -= OnQuitting;
             Application.quitting += OnQuitting;
@@ -155,36 +174,74 @@ namespace FiftyFifty.Audio
 
         public static void RemoveEar(Transform ear) => Ears.Remove(ear);
 
-        /// <summary>A one-shot at a place in the world, heard from every player's view.</summary>
-        public static void PlayAt(AudioClip clip, Vector3 position, float volume = 1f, float pitch = 1f)
+        /// <summary>
+        /// A one-shot at a place in the world, heard from every player's view. Through
+        /// <paramref name="group"/>, or the master Output when null.
+        /// </summary>
+        public static void PlayAt(AudioClip clip, Vector3 position, float volume = 1f, float pitch = 1f, AudioMixerGroup group = null)
         {
             SplitScreenAudio audio = clip != null ? Instance : null;
 
             if (audio != null)
             {
                 float jitter = audio.PitchJitter;
-                audio.Begin(clip, position, null, volume, pitch * Random.Range(1f - jitter, 1f + jitter), spatial: true, looping: false);
+                audio.Begin(clip, position, null, volume, pitch * UnityEngine.Random.Range(1f - jitter, 1f + jitter), spatial: true, looping: false, group);
             }
         }
 
+        /// <summary>
+        /// A one-shot at a place in the world, one clip picked at random from the variations.
+        /// </summary>
+        public static void PlayAt(AudioClip[] clips, Vector3 position, float volume = 1f, float pitch = 1f, AudioMixerGroup group = null)
+        {
+            PlayAt(Pick(clips), position, volume, pitch, group);
+        }
+
+        /// <summary>
+        /// One clip at random from a set of variations, never the same one twice in a row while
+        /// there is another to choose. Null for an empty set, and an empty slot plays nothing.
+        /// </summary>
+        public static AudioClip Pick(AudioClip[] clips)
+        {
+            if (clips == null || clips.Length == 0)
+            {
+                return null;
+            }
+
+            int count = clips.Length;
+            int index = UnityEngine.Random.Range(0, count);
+
+            // Remembered per array, so each sound has its own no-repeat and player two's copy of a
+            // board (a cloned array) does not steer player one's.
+            if (count > 1 && LastPicked.TryGetValue(clips, out int last) && index == last)
+            {
+                index = (last + 1 + UnityEngine.Random.Range(0, count - 1)) % count;
+            }
+
+            LastPicked[clips] = index;
+            return clips[index];
+        }
+
+        private static readonly Dictionary<AudioClip[], int> LastPicked = new Dictionary<AudioClip[], int>();
+
         /// <summary>A one-shot with no place: menus, the countdown, the horn. Played once, centred.</summary>
-        public static void Play2D(AudioClip clip, float volume = 1f)
+        public static void Play2D(AudioClip clip, float volume = 1f, AudioMixerGroup group = null)
         {
             SplitScreenAudio audio = clip != null ? Instance : null;
 
             if (audio != null)
             {
-                audio.Begin(clip, Vector3.zero, null, volume, 1f, spatial: false, looping: false);
+                audio.Begin(clip, Vector3.zero, null, volume, 1f, spatial: false, looping: false, group);
             }
         }
 
         /// <summary>A loop that rides along with <paramref name="follow"/>. Null without a clip.</summary>
-        public static Voice StartLoop(AudioClip clip, Transform follow, float volume = 0f)
+        public static Voice StartLoop(AudioClip clip, Transform follow, float volume = 0f, AudioMixerGroup group = null)
         {
             SplitScreenAudio audio = clip != null ? Instance : null;
 
             return audio != null
-                ? audio.Begin(clip, follow != null ? follow.position : Vector3.zero, follow, volume, 1f, spatial: true, looping: true)
+                ? audio.Begin(clip, follow != null ? follow.position : Vector3.zero, follow, volume, 1f, spatial: true, looping: true, group)
                 : null;
         }
 
@@ -218,11 +275,12 @@ namespace FiftyFifty.Audio
             }
         }
 
-        private Voice Begin(AudioClip clip, Vector3 position, Transform follow, float volume, float pitch, bool spatial, bool looping)
+        private Voice Begin(AudioClip clip, Vector3 position, Transform follow, float volume, float pitch, bool spatial, bool looping, AudioMixerGroup group)
         {
             var voice = new Voice
             {
                 Clip = clip,
+                Group = group,
                 Position = position,
                 Follow = follow,
                 Volume = volume,
@@ -235,6 +293,7 @@ namespace FiftyFifty.Audio
             CollectEars();
             Sync(voice, Share());
             _active.Add(voice);
+            Started?.Invoke(voice);
             return voice;
         }
 
@@ -357,7 +416,7 @@ namespace FiftyFifty.Audio
         /// <summary>Every frame, so the Inspector settings are live.</summary>
         private void Configure(AudioSource copy, Voice voice)
         {
-            copy.outputAudioMixerGroup = Output;
+            copy.outputAudioMixerGroup = voice.Group != null ? voice.Group : Output;
             copy.loop = voice.Looping;
             copy.spatialBlend = voice.Spatial ? 1f : 0f;
             copy.minDistance = MinDistance;

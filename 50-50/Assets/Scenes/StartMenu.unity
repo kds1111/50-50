@@ -156,6 +156,10 @@ MonoBehaviour:
   Subtitle: arena soccer on skateboards
   Background: {r: 0.08, g: 0.09, b: 0.12, a: 1}
   Highlight: {r: 1, g: 0.75, b: 0.2, a: 1}
+  Output: {fileID: 24300072, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  MoveClip: {fileID: 0}
+  ConfirmClip: {fileID: 0}
+  Volume: 0.8
 --- !u!4 &423680192
 Transform:
   m_ObjectHideFlags: 0
@@ -163,6 +167,105 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 423680190}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1378965176
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1378965178}
+  - component: {fileID: 1378965177}
+  m_Layer: 0
+  m_Name: Sound Debug Overlay (temp)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1378965177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1378965176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55129435c84144486a3c4ecaa7455b53, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.SoundDebugOverlay
+  ToggleKey: 95
+  Visible: 1
+  LineSeconds: 3
+  MaxLines: 14
+  ShowLoops: 1
+  LoopAudibleVolume: 0.01
+  FontSize: 16
+--- !u!4 &1378965178
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1378965176}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1582663724
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1582663726}
+  - component: {fileID: 1582663725}
+  m_Layer: 0
+  m_Name: Game Music
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1582663725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1582663724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb59ee2375e3c4ae7a0ee97ec4030fdb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.GameMusic
+  Track: {fileID: 0}
+  Volume: 0.5
+  FadeInSeconds: 1.5
+  Output: {fileID: 24300012, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+--- !u!4 &1582663726
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1582663724}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -308,9 +411,67 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &1950614844
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1950614846}
+  - component: {fileID: 1950614845}
+  m_Layer: 0
+  m_Name: Split Screen Audio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1950614845
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1950614844}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee4f6c33ddb764a959c1628bf7c1c853, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.SplitScreenAudio
+  Volume: 1
+  DivideByPlayerCount: 1
+  Output: {fileID: 24300022, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  StereoWidth: 1
+  MinDistance: 6
+  MaxDistance: 80
+  Rolloff: 0
+  PitchJitter: 0.05
+  _earCount: 0
+  _voiceCount: 0
+  _sourceCount: 0
+--- !u!4 &1950614846
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1950614844}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 1713515417}
   - {fileID: 423680192}
+  - {fileID: 1950614846}
+  - {fileID: 1582663726}
+  - {fileID: 1378965178}

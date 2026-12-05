@@ -492,6 +492,57 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &127414109
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 127414111}
+  - component: {fileID: 127414110}
+  m_Layer: 0
+  m_Name: Sound Debug Overlay (temp)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &127414110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 127414109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55129435c84144486a3c4ecaa7455b53, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.SoundDebugOverlay
+  ToggleKey: 95
+  Visible: 1
+  LineSeconds: 3
+  MaxLines: 14
+  ShowLoops: 1
+  LoopAudibleVolume: 0.01
+  FontSize: 16
+--- !u!4 &127414111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 127414109}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &166372505
 GameObject:
   m_ObjectHideFlags: 0
@@ -1154,7 +1205,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.SplitScreenAudio
   Volume: 1
   DivideByPlayerCount: 1
-  Output: {fileID: 0}
+  Output: {fileID: 24300022, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
   StereoWidth: 1
   MinDistance: 6
   MaxDistance: 80
@@ -2325,14 +2376,25 @@ MonoBehaviour:
   Visual: {fileID: 1577063943}
   CarriedScale: 0.6
   ScaleSpeed: 0.12
-  GrabClip: {fileID: 8300000, guid: 3d754c855d9324eec9debb0d40fa7f87, type: 3}
-  ReleaseClip: {fileID: 8300000, guid: a536b85cc708040618cb035bbfe1be6b, type: 3}
-  PunchClip: {fileID: 8300000, guid: 4495494f2c92b4732b7a28aeda3c1c65, type: 3}
-  FumbleClip: {fileID: 8300000, guid: 7bae795b713e0497fbc6db32b06c95f3, type: 3}
-  BounceClip: {fileID: 8300000, guid: 74750d5033e3e4767b4d018c38f9508f, type: 3}
+  Output: {fileID: 24300042, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  GrabClips:
+  - {fileID: 8300000, guid: 3d754c855d9324eec9debb0d40fa7f87, type: 3}
+  ReleaseClips:
+  - {fileID: 8300000, guid: a536b85cc708040618cb035bbfe1be6b, type: 3}
+  PunchClips:
+  - {fileID: 8300000, guid: 4495494f2c92b4732b7a28aeda3c1c65, type: 3}
+  FumbleClips:
+  - {fileID: 8300000, guid: 7bae795b713e0497fbc6db32b06c95f3, type: 3}
+  BounceClips:
+  - {fileID: 8300000, guid: 74750d5033e3e4767b4d018c38f9508f, type: 3}
   BounceMinSpeed: 1.5
   BounceFullSpeed: 15
-  Volume: 1
+  Volume: 0.648
+  _oldGrabClip: {fileID: 0}
+  _oldReleaseClip: {fileID: 0}
+  _oldPunchClip: {fileID: 0}
+  _oldFumbleClip: {fileID: 0}
+  _oldBounceClip: {fileID: 0}
   _carried: 0
   _speed: 0
 --- !u!135 &642027220
@@ -3691,13 +3753,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d42b463a1bebd4049b1eba2eb1dd4615, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.MatchAudio
-  CountdownTick: {fileID: 0}
+  Output: {fileID: 24300052, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  CountdownTick: {fileID: 8300000, guid: deb5dbabfea274426a804ca6c480912e, type: 3}
   CountdownVolume: 0.8
-  Go: {fileID: 0}
+  Go: {fileID: 8300000, guid: 3e5eeea8e7dce4059828fba2f3ef7a9f, type: 3}
   GoVolume: 1
-  Goal: {fileID: 0}
-  GoalVolume: 1
-  FullTime: {fileID: 0}
+  Goal: {fileID: 8300000, guid: 616afb47544614107895a80f92865db0, type: 3}
+  GoalVolume: 0.739
+  FullTime: {fileID: 8300000, guid: a73624f5fcb8649b1840f7ea9f4c3981, type: 3}
   FullTimeVolume: 1
 --- !u!1 &920228260
 GameObject:
@@ -4628,6 +4691,54 @@ Material:
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!1 &1053549401
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1053549403}
+  - component: {fileID: 1053549402}
+  m_Layer: 0
+  m_Name: Game Music
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1053549402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1053549401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb59ee2375e3c4ae7a0ee97ec4030fdb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.GameMusic
+  Track: {fileID: 8300000, guid: f50d57698dc7744ed8bc602941164d81, type: 3}
+  Volume: 1
+  FadeInSeconds: 1.5
+  Output: {fileID: 24300012, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+--- !u!4 &1053549403
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1053549401}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!21 &1063588768
 Material:
   serializedVersion: 8
@@ -7319,6 +7430,7 @@ GameObject:
   - component: {fileID: 1858840217}
   - component: {fileID: 1858840223}
   - component: {fileID: 1858840224}
+  - component: {fileID: 1858840225}
   m_Layer: 0
   m_Name: Board
   m_TagString: Untagged
@@ -7714,27 +7826,81 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6433832aa17f44dcc8315ca3983adc90, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.BoardAudio
-  RollLoop: {fileID: 8300000, guid: d02bd44f1899c4bc6a43dd9272850a86, type: 3}
-  RollVolume: 0.6
-  RollFullSpeed: 12
-  RollPitchSlow: 0.8
-  RollPitchFast: 1.25
-  SlideLoop: {fileID: 0}
-  SlideVolume: 0.7
+  Output: {fileID: 24300032, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  HoverIdleLoop: {fileID: 8300000, guid: ddb72a57dab4f457494a3f5ad781f784, type: 3}
+  HoverIdleVolume: 0.071
+  HoverMoveLoop: {fileID: 8300000, guid: acf9a7f34d9ca4dcab87fd38a761d374, type: 3}
+  HoverMoveVolume: 0.566
+  HoverFullSpeed: 12
+  HoverStartClips:
+  - {fileID: 8300000, guid: 6fa518a5044eb4a6986d764210a672f0, type: 3}
+  HoverStartVolume: 0.037
+  HoverStartSpeed: 1.5
+  HoverStopSpeed: 0.5
+  HoverPitchSlow: 0.8
+  HoverPitchFast: 1.25
+  HoverAirVolume: 0.5
+  SlideLoop: {fileID: 8300000, guid: bb054a4fe43c049cf9f878c9de221c88, type: 3}
+  SlideVolume: 0.034
   SlideFullSpeed: 8
-  GrindLoop: {fileID: 0}
-  GrindVolume: 0.7
-  PopClip: {fileID: 0}
-  PopVolume: 0.8
-  LandClip: {fileID: 0}
-  LandVolume: 0.9
+  GrindLoop: {fileID: 8300000, guid: 6251b69aaf7a4483bb97a1363be921bd, type: 3}
+  GrindVolume: 0.828
+  GrindStartClips:
+  - {fileID: 8300000, guid: 7d5ec1bccbb404634aa67d04f73d3094, type: 3}
+  - {fileID: 8300000, guid: 0b34ef119b814432f98c739919015eda, type: 3}
+  GrindStartVolume: 0
+  CrashClips:
+  - {fileID: 8300000, guid: f2bf53e4760ec44baa3956a297bd84c0, type: 3}
+  - {fileID: 8300000, guid: 53a9c98a9084c46f08ff5b020dcb4866, type: 3}
+  - {fileID: 8300000, guid: 512d2890a498c442890b55dfa3bf8721, type: 3}
+  CrashVolume: 0.678
+  BumpClips:
+  - {fileID: 8300000, guid: 8f9de65de404d4bc8947f559a6e618b7, type: 3}
+  - {fileID: 8300000, guid: 73b587ab0029e4072b61c672120ec8cd, type: 3}
+  - {fileID: 8300000, guid: dd910a19bc69d4260a185c3e11b46388, type: 3}
+  BumpVolume: 0.397
+  CrashMinSpeed: 4
+  CrashFullSpeed: 14
+  CrashQuietest: 0.3
+  CrashWallSteepness: 0.6
+  CrashCooldown: 0.25
+  PopClips:
+  - {fileID: 8300000, guid: 488aeb599b13d4164aa5b00666d4a116, type: 3}
+  - {fileID: 8300000, guid: db6335cfbc6a54d51953127f98a46743, type: 3}
+  - {fileID: 8300000, guid: 71fff1da47977463488d857f376e1c6f, type: 3}
+  - {fileID: 8300000, guid: 13394026f827d481d8fcacee8ab0311f, type: 3}
+  - {fileID: 8300000, guid: 28a33f4fdd81d43d3989e158ba7c4262, type: 3}
+  - {fileID: 8300000, guid: 59ad3c9b0959346dc8fc0ee3329db382, type: 3}
+  - {fileID: 8300000, guid: 6c9b9f0fd94644bf9aad32d198be7a41, type: 3}
+  - {fileID: 8300000, guid: 3cde4e14a0d9740d5b6b15e6bb5ee264, type: 3}
+  - {fileID: 8300000, guid: f58e7190a73644725add102fbeb14343, type: 3}
+  PopVolume: 0.404
+  LandClips:
+  - {fileID: 8300000, guid: 10d77629a9bec4ccdae9b144e5cfc95c, type: 3}
+  - {fileID: 8300000, guid: d0ce0b2fdb41647c491ea69d941a3a5a, type: 3}
+  - {fileID: 8300000, guid: bb11322ae535e4e1293f3f50a25f8a26, type: 3}
+  LandVolume: 0.427
   LandMinAirTime: 0.15
   LandFullAirTime: 0.8
   LandQuietest: 0.35
-  TrickLandedClip: {fileID: 0}
-  TrickLandedVolume: 0.7
-  BailClip: {fileID: 0}
-  BailVolume: 0.9
+  TrickLandedClips:
+  - {fileID: 8300000, guid: 82610db1052144c62a561cf027f4eba8, type: 3}
+  - {fileID: 8300000, guid: 1d047e52030964ea383a02b129dd4503, type: 3}
+  - {fileID: 8300000, guid: 963af1c9f63e44bc89e1ba29cc302be0, type: 3}
+  - {fileID: 8300000, guid: ca26a914197d34b4e92b397cadce31d8, type: 3}
+  - {fileID: 8300000, guid: 803e9dd7188984e1991d39dc60b19386, type: 3}
+  - {fileID: 8300000, guid: 631d99aa683b1481e8a1c7fb48e12317, type: 3}
+  - {fileID: 8300000, guid: 5277e95dd5bc34ccca280656b5eaa0e5, type: 3}
+  - {fileID: 8300000, guid: 44ac5d66146934a3fbda781702a43956, type: 3}
+  - {fileID: 8300000, guid: 9bf8344a4c36f4ff7972ff5a79e92d4c, type: 3}
+  TrickLandedVolume: 0.599
+  BailClips:
+  - {fileID: 8300000, guid: 515cf88631eb84587b6161bd013fbd9f, type: 3}
+  - {fileID: 8300000, guid: 0f1ffb2542c2c4654beeeeeb22752a34, type: 3}
+  - {fileID: 8300000, guid: ec7643447a9a34f4ba203c1c552da909, type: 3}
+  - {fileID: 8300000, guid: e4215fb1674d843d2b617c406b88dd88, type: 3}
+  - {fileID: 8300000, guid: 3aa50bbad5c8b47069e333f9a4c6c8cb, type: 3}
+  BailVolume: 0.61
   LoopFade: 0.08
 --- !u!82 &1858840224
 AudioSource:
@@ -7745,7 +7911,7 @@ AudioSource:
   m_GameObject: {fileID: 1858840212}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 24300002, guid: 64af2c4eb348b468c81dc1f4f096728d, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
@@ -7833,6 +7999,28 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &1858840225
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1858840212}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ca02e289998f47898af327086f355b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.BankAudio
+  Output: {fileID: 24300062, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  CreditedClips:
+  - {fileID: 0}
+  CreditedVolume: 0
+  CementedClips:
+  - {fileID: 0}
+  CementedVolume: 0
+  ForfeitedClips:
+  - {fileID: 8300000, guid: e391273d9d50a4c69ae218f97be11109, type: 3}
+  ForfeitedVolume: 0
 --- !u!1 &1887044676
 GameObject:
   m_ObjectHideFlags: 0
@@ -8874,3 +9062,5 @@ SceneRoots:
   - {fileID: 923025172}
   - {fileID: 447142216}
   - {fileID: 302891310}
+  - {fileID: 1053549403}
+  - {fileID: 127414111}

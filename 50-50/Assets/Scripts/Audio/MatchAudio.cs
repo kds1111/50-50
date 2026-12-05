@@ -1,6 +1,7 @@
 using FiftyFifty.Ball;
 using FiftyFifty.Match;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace FiftyFifty.Audio
 {
@@ -15,6 +16,9 @@ namespace FiftyFifty.Audio
     [RequireComponent(typeof(MatchDirector))]
     public class MatchAudio : MonoBehaviour
     {
+        [Tooltip("Mixer group these sounds play through. Empty uses Split Screen Audio's Output.")]
+        public AudioMixerGroup Output;
+
         [Tooltip("Each number of the kickoff countdown.")]
         public AudioClip CountdownTick;
 
@@ -51,7 +55,7 @@ namespace FiftyFifty.Audio
 
         private void OnScored(GoalTargetVolume goal)
         {
-            SplitScreenAudio.Play2D(Goal, GoalVolume);
+            SplitScreenAudio.Play2D(Goal, GoalVolume, group: Output);
         }
 
         private void Update()
@@ -70,18 +74,18 @@ namespace FiftyFifty.Audio
 
                 if (_lastPhase != MatchPhase.Countdown || number != _lastNumber)
                 {
-                    SplitScreenAudio.Play2D(CountdownTick, CountdownVolume);
+                    SplitScreenAudio.Play2D(CountdownTick, CountdownVolume, group: Output);
                 }
 
                 _lastNumber = number;
             }
             else if (_lastPhase == MatchPhase.Countdown && phase == MatchPhase.Playing)
             {
-                SplitScreenAudio.Play2D(Go, GoVolume);
+                SplitScreenAudio.Play2D(Go, GoVolume, group: Output);
             }
             else if (_lastPhase.HasValue && _lastPhase != MatchPhase.Over && phase == MatchPhase.Over)
             {
-                SplitScreenAudio.Play2D(FullTime, FullTimeVolume);
+                SplitScreenAudio.Play2D(FullTime, FullTimeVolume, group: Output);
             }
 
             _lastPhase = phase;

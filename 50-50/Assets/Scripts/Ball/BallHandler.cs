@@ -310,7 +310,7 @@ namespace FiftyFifty.Ball
             }
 
             // Fumbled, not bailed. What a bail costs is #6's decision, not this ticket's.
-            Ball.Release(BodyVelocity + (AimDirection * FumbleForwardSpeed), Ball.FumbleClip);
+            Ball.Release(BodyVelocity + (AimDirection * FumbleForwardSpeed), Ball.FumbleClips);
             _carrying = false;
             _holdRemaining = 0f;
             _timeSinceRelease = 0f;
@@ -429,7 +429,7 @@ namespace FiftyFifty.Ball
 
                 if (!StripSendsBall)
                 {
-                    Ball.Release(Vector3.zero, Ball.PunchClip);
+                    Ball.Release(Vector3.zero, Ball.PunchClips);
                     _lastEvent = "STRIP (dropped at their feet)";
                     return;
                 }
@@ -446,7 +446,7 @@ namespace FiftyFifty.Ball
             Vector3 direction = (AimDirection + (Vector3.up * PunchLift)).normalized;
             Vector3 velocity = BodyVelocity + (direction * PunchPower);
 
-            Ball.Release(velocity, Ball.PunchClip);
+            Ball.Release(velocity, Ball.PunchClips);
 
             _lastPunchSpeed = velocity.magnitude;
             _lastEvent = $"{label} {_lastPunchSpeed:0.0} m/s";
@@ -546,7 +546,7 @@ namespace FiftyFifty.Ball
                 return;
             }
 
-            Ball.Release(BodyVelocity + (AimDirection * FumbleForwardSpeed), Ball.FumbleClip);
+            Ball.Release(BodyVelocity + (AimDirection * FumbleForwardSpeed), Ball.FumbleClips);
             _carrying = false;
             _timeSinceRelease = 0f;
             _grabCooldownRemaining = Mathf.Max(_grabCooldownRemaining, GrabCooldown);

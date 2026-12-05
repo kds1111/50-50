@@ -1,5 +1,6 @@
 using FiftyFifty.Audio;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
@@ -40,6 +41,9 @@ namespace FiftyFifty.Match
         public Color Highlight = new(1f, 0.75f, 0.2f);
 
         [Header("Sound")]
+        [Tooltip("Mixer group these sounds play through. Empty uses Split Screen Audio's Output.")]
+        public AudioMixerGroup Output;
+
         [Tooltip("Moving between items.")]
         public AudioClip MoveClip;
 
@@ -109,7 +113,7 @@ namespace FiftyFifty.Match
             if (move != 0)
             {
                 _selected = (_selected + move + Items.Length) % Items.Length;
-                SplitScreenAudio.Play2D(MoveClip, Volume);
+                SplitScreenAudio.Play2D(MoveClip, Volume, group: Output);
             }
 
             if (confirm)
@@ -120,7 +124,7 @@ namespace FiftyFifty.Match
 
         private void Choose(int index)
         {
-            SplitScreenAudio.Play2D(ConfirmClip, Volume);
+            SplitScreenAudio.Play2D(ConfirmClip, Volume, group: Output);
 
             if (index == 0)
             {
@@ -195,7 +199,7 @@ namespace FiftyFifty.Match
                 if (Event.current.type == EventType.Repaint && mouseMoved && rect.Contains(mouse) && _selected != i)
                 {
                     _selected = i;
-                    SplitScreenAudio.Play2D(MoveClip, Volume);
+                    SplitScreenAudio.Play2D(MoveClip, Volume, group: Output);
                 }
 
                 if (GUI.Button(rect, Items[i], _button))

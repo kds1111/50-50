@@ -1,5 +1,7 @@
 using FiftyFifty.Audio;
 using UnityEngine;
+using UnityEngine.Audio;
+using UnityEngine.Serialization;
 
 namespace FiftyFifty.Ball
 {
@@ -65,14 +67,18 @@ namespace FiftyFifty.Ball
         [Tooltip("Seconds the shrink and re-grow take.")]
         public float ScaleSpeed = 0.12f;
 
-        [Header("Audio (hooks — drop clips in, none ship)")]
-        public AudioClip GrabClip;
-        public AudioClip ReleaseClip;
-        public AudioClip PunchClip;
-        public AudioClip FumbleClip;
+        [Header("Mixer")]
+        [Tooltip("Mixer group these sounds play through. Empty uses Split Screen Audio's Output.")]
+        public AudioMixerGroup Output;
+
+        [Header("Audio (each a set of variations, one picked at random per play)")]
+        public AudioClip[] GrabClips;
+        public AudioClip[] ReleaseClips;
+        public AudioClip[] PunchClips;
+        public AudioClip[] FumbleClips;
 
         [Tooltip("Hitting anything: floor, wall, rail or a player.")]
-        public AudioClip BounceClip;
+        public AudioClip[] BounceClips;
 
         [Tooltip("Impact speed, m/s, below which a bounce is silent, so a ball settling or " +
                  "rolling over a seam does not chatter.")]
@@ -82,6 +88,15 @@ namespace FiftyFifty.Ball
         public float BounceFullSpeed = 15f;
 
         [Range(0f, 1f)] public float Volume = 1f;
+
+        // The single clips these sounds had before they became sets. Read once on load and moved
+        // into the set, so a scene saved before the change keeps its sounds. Safe to delete once
+        // every scene has been opened and saved since.
+        [SerializeField, HideInInspector, FormerlySerializedAs("GrabClip")] private AudioClip _oldGrabClip;
+        [SerializeField, HideInInspector, FormerlySerializedAs("ReleaseClip")] private AudioClip _oldReleaseClip;
+        [SerializeField, HideInInspector, FormerlySerializedAs("PunchClip")] private AudioClip _oldPunchClip;
+        [SerializeField, HideInInspector, FormerlySerializedAs("FumbleClip")] private AudioClip _oldFumbleClip;
+        [SerializeField, HideInInspector, FormerlySerializedAs("BounceClip")] private AudioClip _oldBounceClip;
 
         [Header("Debug (read-only)")]
         [SerializeField] private bool _carried;
@@ -126,6 +141,27 @@ namespace FiftyFifty.Ball
 
             _spawnPosition = transform.position;
             _visualScale = 1f;
+
+            MoveOldClips();
+        }
+
+        private void MoveOldClips()
+        {
+            MoveOldClip(ref _oldGrabClip, ref GrabClips);
+            MoveOldClip(ref _oldReleaseClip, ref ReleaseClips);
+            MoveOldClip(ref _oldPunchClip, ref PunchClips);
+            MoveOldClip(ref _oldFumbleClip, ref FumbleClips);
+            MoveOldClip(ref _oldBounceClip, ref BounceClips);
+        }
+
+        private static void MoveOldClip(ref AudioClip old, ref AudioClip[] clips)
+        {
+            if (old != null && (clips == null || clips.Length == 0))
+            {
+                clips = new[] { old };
+            }
+
+            old = null;
         }
 
         /// <summary>
@@ -227,14 +263,14 @@ namespace FiftyFifty.Ball
             _rb.isKinematic = true;
             _collider.enabled = false;
 
-            Play(GrabClip);
+            Play(GrabClips);
         }
 
         /// <summary>
         /// Let go. Velocity is whatever the releaser says it is — a drop inherits their motion,
         /// a punch adds its impulse on top, a fumble gets a nudge forward.
         /// </summary>
-        public void Release(Vector3 velocity, AudioClip clip = null)
+        public void Release(Vector3 velocity, AudioClip[] clips = null)
         {
             Holder = null;
             _carried = false;
@@ -243,7 +279,7 @@ namespace FiftyFifty.Ball
             _collider.enabled = true;
             _rb.linearVelocity = Vector3.ClampMagnitude(velocity, MaxSpeed);
 
-            Play(clip != null ? clip : ReleaseClip);
+            Play(clips != null && clips.Length > 0 ? clips : ReleaseClips);
         }
 
         public void ResetTo(Vector3 position)
@@ -265,21 +301,21 @@ namespace FiftyFifty.Ball
         }
 
         /// <summary>Heard from every player's view (split screen), from where the ball is.</summary>
-        public void Play(AudioClip clip, float volume = 1f)
+        public void Play(AudioClip[] clips, float volume = 1f)
         {
-            SplitScreenAudio.PlayAt(clip, Position, Volume * volume);
+            SplitScreenAudio.PlayAt(clips, Position, Volume * volume, group: Output);
         }
 
         private void OnCollisionEnter(Collision collision)
         {
             float speed = collision.relativeVelocity.magnitude;
 
-            if (BounceClip == null || speed < BounceMinSpeed)
+            if (speed < BounceMinSpeed)
             {
                 return;
             }
 
-            Play(BounceClip, Mathf.InverseLerp(BounceMinSpeed, Mathf.Max(BounceMinSpeed + 0.01f, BounceFullSpeed), speed));
+            Play(BounceClips, Mathf.InverseLerp(BounceMinSpeed, Mathf.Max(BounceMinSpeed + 0.01f, BounceFullSpeed), speed));
         }
 
         /// <summary>Shrink and re-grow. Visual only, so it lives outside the physics step.</summary>
@@ -298,6 +334,8 @@ namespace FiftyFifty.Ball
 
         private void OnValidate()
         {
+            MoveOldClips();
+
             if (Application.isPlaying)
             {
                 ApplyBodySettings();
