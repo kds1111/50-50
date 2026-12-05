@@ -1,6 +1,6 @@
 # 50-50 — domain context
 
-An arena soccer game on skateboards. Two players compete in a concrete skatepark-stadium; tricks build a **pending bank** of points, and a **goal** is what cements that bank into your score. Trick without scoring and the points evaporate; score without tricking and the goal is worth little. The tension between the two is the game.
+An arena soccer game on hoverboards. Two players compete in a concrete skatepark-stadium; tricks build a **pending bank** of points, and a **goal** is what cements that bank into your score. Trick without scoring and the points evaporate; score without tricking and the goal is worth little. The tension between the two is the game.
 
 The name is both a skate trick (a 50-50 grind) and the odds on a gamble you're holding open.
 
@@ -8,11 +8,11 @@ The name is both a skate trick (a 50-50 grind) and the odds on a gamble you're h
 
 Use these terms exactly. If a concept you need isn't here, either you're inventing language the project doesn't use, or there's a real gap worth adding.
 
-**Board** — the thing a player rides. A PhysX rigidbody with raycast suspension. Whether it is a skateboard or a hoverboard is an open decision; "board" is the term either way, so code and docs never have to be rewritten when it lands.
+**Board** — the thing a player rides. A PhysX rigidbody with raycast suspension. A **hoverboard**: [#5](https://github.com/kds1111/50-50/issues/5) settled on a skateboard, and the dev reversed it on 2026-12-01. What hovering changes about grinds, traction and the lead end is not yet decided. "Board" is the term either way, so code and docs never have to be rewritten when a decision changes.
 
 **Rider** — the player character on the board. Distinct from the board because they rotate independently: a shuvit spins the board under a stationary rider, a 180 turns both. Trick classification tracks board rotation and rider yaw separately for exactly this reason.
 
-**Trick** — a named rotation of the board performed while airborne, detected by classifying the board's accumulated rotation on landing rather than by the player inputting a gesture. A rotation that matches no name in the table is credited as a generic **air**, never as a guessed name.
+**Trick** — a named rotation of the board performed while airborne, A spin is detected by classifying the board's accumulated rotation on landing; a flip is named by the player's input ([#6](https://github.com/kds1111/50-50/issues/6)). A rotation that matches no name in the table is credited as a generic **air**, never as a guessed name.
 
 **Airborne** — the state in which rotation accumulates toward a trick. Gated by an explicit predicate, not inferred; leaving it is what triggers classification.
 
