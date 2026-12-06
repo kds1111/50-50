@@ -78,16 +78,9 @@ namespace FiftyFifty.Match
                  "the same. Only when the menu loaded this scene.")]
         public Key MenuKey = Key.Escape;
 
-        [Header("Readout sizes")]
-        [Tooltip("The match clock, as a percentage of screen height, so it reads the same in the " +
-                 "Game view and on a projector. 2.4 is the old fixed size at 1080p.")]
-        public float TimerSize = 6f;
-
-        [Tooltip("The countdown, GO and the full-time result, as a percentage of screen height.")]
-        public float BannerSize = 9f;
-
-        [Tooltip("The play-again / menu line under the result, as a percentage of screen height.")]
-        public float HintSize = 3f;
+        [Tooltip("Puts player one back on their spawn. Player two has none: one key cannot " +
+                 "sensibly mean both.")]
+        public Key RespawnKey = Key.R;
 
         [Header("Split screen")]
         [Tooltip("Top and bottom. Off puts the players side by side. Live: flip it while " +
@@ -109,8 +102,6 @@ namespace FiftyFifty.Match
             public Side Side;
             public BoardChaseCamera Camera;
 
-            public BoardDebugHud Hud;
-
             /// <summary>This player's part of the screen, normalised, y down (GUI space).</summary>
             public Rect Region = new(0f, 0f, 1f, 1f);
         }
@@ -131,11 +122,35 @@ namespace FiftyFifty.Match
         // Nullable on purpose: false would mean "already laid out side by side", which is
         // exactly the case that must still be applied on the first pass.
         private bool? _splitApplied;
-        private GUIStyle _huge;
-        private GUIStyle _mid;
-        private GUIStyle _timerStyle;
 
         public MatchPhase Phase => _flow.Phase;
+
+        // What the HUD (MatchHud) reads. Read-only: the HUD shows the match, it never steers it.
+
+        /// <summary>How many players are on screen: one in Free Skate, two in Match Play.</summary>
+        public int PlayerCount => _players.Count;
+
+        /// <summary>A player's part of the screen, normalised, y down (0,0 is the top left).</summary>
+        public Rect PlayerRegion(int index) => _players[index].Region;
+
+        public PlayerBank PlayerBankOf(int index) => _players[index].Bank;
+
+        public Side PlayerSide(int index) => _players[index].Side;
+
+        /// <summary>Seconds left on the match clock.</summary>
+        public float ClockRemaining => _flow.ClockRemaining;
+
+        /// <summary>The kickoff countdown is showing.</summary>
+        public bool CountdownShowing => _flow.Phase == MatchPhase.Countdown && KickoffEnabled;
+
+        /// <summary>"GO" is showing, for a moment after the countdown.</summary>
+        public bool GoShowing => _flow.Phase == MatchPhase.Playing && Time.time < _goShownUntil;
+
+        /// <summary>The full-time line: who won, and the score.</summary>
+        public string ResultText => _result ?? ResultLine();
+
+        /// <summary>Whether Esc / Select can go back to the start menu from full time.</summary>
+        public bool CanReturnToMenu => MatchLaunch.FromMenu;
 
         /// <summary>Time left in the countdown or the post-goal pause. What the countdown shows.</summary>
         public float PhaseRemaining => _flow.PhaseRemaining;
@@ -226,17 +241,30 @@ namespace FiftyFifty.Match
             SyncSettings();
             _flow.MatchSeconds = Mathf.Max(0f, MatchMinutes) * 60f;
             Handle(_flow.Begin());
+
+            // The scores, the clock and the banks. Added here if the scene has none, so every
+            // match has a HUD; add one to the scene by hand to tune it.
+            if (!TryGetComponent(out UI.MatchHud _))
+            {
+                gameObject.AddComponent<UI.MatchHud>();
+            }
         }
 
         private void Update()
         {
+            Keyboard keys = Keyboard.current;
+
             if (_flow.Phase != MatchPhase.Over)
             {
+                if (keys != null && RespawnKey != Key.None && keys[RespawnKey].wasPressedThisFrame && !PlayerOne.Frozen)
+                {
+                    PlayerOne.Respawn();
+                }
+
                 return;
             }
 
             // Read here, acted on in the tick: input is per frame, the match changes per tick.
-            Keyboard keys = Keyboard.current;
             bool pressed = keys != null && RestartKey != Key.None && keys[RestartKey].wasPressedThisFrame;
 
             foreach (Gamepad pad in Gamepad.all)
@@ -338,16 +366,6 @@ namespace FiftyFifty.Match
             ApplyViewport(one);
             ApplyViewport(two);
 
-            if (one.Hud != null)
-            {
-                one.Hud.ScreenRegion = one.Region;
-            }
-
-            if (two.Hud != null)
-            {
-                two.Hud.ScreenRegion = two.Region;
-            }
-
             _splitApplied = SplitTopBottom;
         }
 
@@ -368,14 +386,14 @@ namespace FiftyFifty.Match
 
             if ((signal & MatchSignal.Go) != 0)
             {
-                // Presentation time on purpose (#26): this deadline is read only by OnGUI and
+                // Presentation time on purpose (#26): this deadline is read only by the HUD and
                 // feeds nothing simulated, so it may use the clock the display runs on.
                 _goShownUntil = Time.time + 0.7f;
             }
 
             if ((signal & MatchSignal.Ended) != 0)
             {
-                // Settled here, not in OnGUI: recomputing it every GUI pass let the winner
+                // Settled here, not in the HUD: recomputing it every frame let the winner
                 // change after full time, which is #29's third symptom.
                 _result = ResultLine();
                 Debug.Log($"[50-50] Full time. {_result}");
@@ -457,26 +475,6 @@ namespace FiftyFifty.Match
             DealDevices(two, 1);
 
             two.Camera = CloneCamera(one.Camera, clone);
-
-            BoardDebugHud hud = FindHudFor(PlayerOne);
-
-            if (hud != null)
-            {
-                one.Hud = hud;
-                hud.ShowControls = false;
-
-                BoardDebugHud twoHud = Instantiate(hud.gameObject).GetComponent<BoardDebugHud>();
-                twoHud.name = "Debug HUD P2";
-                twoHud.Board = two.Board;
-                twoHud.Tricks = two.Tricks;
-                twoHud.Bank = null;
-                twoHud.Grinds = null;
-                twoHud.ShowControls = false;
-                two.Hud = twoHud;
-
-                // R respawns player one only; one key cannot sensibly mean both.
-                twoHud.RespawnKey = Key.None;
-            }
 
             if (TintRidersBySide)
             {
@@ -582,20 +580,8 @@ namespace FiftyFifty.Match
             return null;
         }
 
-        private static BoardDebugHud FindHudFor(BoardController board)
-        {
-            foreach (BoardDebugHud hud in FindObjectsByType<BoardDebugHud>(FindObjectsSortMode.None))
-            {
-                if (hud.Board == board)
-                {
-                    return hud;
-                }
-            }
-
-            return null;
-        }
-
-        private float ScoreFor(Side side)
+        /// <summary>A side's score: every bank on that side, added up.</summary>
+        public float ScoreFor(Side side)
         {
             float total = 0f;
 
@@ -627,78 +613,5 @@ namespace FiftyFifty.Match
 
             return a > b ? $"SIDE A WINS  {a:0.00} – {b:0.00}" : $"SIDE B WINS  {b:0.00} – {a:0.00}";
         }
-
-        /// <summary>
-        /// The countdown, the clock and the result. Always drawn — H hides the debug readout,
-        /// never these, because they are the game rather than a window into it.
-        /// </summary>
-        private void OnGUI()
-        {
-            if (_players.Count == 0)
-            {
-                return;
-            }
-
-            _huge ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _mid ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _timerStyle ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-
-            // Every pass, so the sizes are live in the Inspector. Each rect below is sized from
-            // its font, so a bigger number never clips.
-            _huge.fontSize = FontPixels(BannerSize);
-            _mid.fontSize = FontPixels(HintSize);
-            _timerStyle.fontSize = FontPixels(TimerSize);
-
-            string big = null;
-
-            if (_flow.Phase == MatchPhase.Countdown && KickoffEnabled)
-            {
-                big = Mathf.CeilToInt(_flow.PhaseRemaining).ToString();
-            }
-            else if (_flow.Phase == MatchPhase.Playing && Time.time < _goShownUntil)
-            {
-                big = "GO";
-            }
-
-            if (big != null)
-            {
-                foreach (Player p in _players)
-                {
-                    GUI.Label(ToPixels(p.Region), big, _huge);
-                }
-            }
-
-            if (TimerEnabled)
-            {
-                int seconds = Mathf.CeilToInt(_flow.ClockRemaining);
-                string clock = $"{seconds / 60}:{seconds % 60:00}";
-
-                // On the seam between the halves in a top/bottom split; top centre otherwise.
-                float h = _timerStyle.fontSize * 1.4f;
-                float y = Mode == MatchMode.MatchPlay && SplitTopBottom ? (Screen.height - h) * 0.5f : 8f;
-                GUI.Label(new Rect(0f, y, Screen.width, h), clock, _timerStyle);
-            }
-
-            if (_flow.Phase == MatchPhase.Over)
-            {
-                var whole = new Rect(0f, 0f, Screen.width, Screen.height);
-                float resultH = _huge.fontSize * 1.4f;
-                float hintH = _mid.fontSize * 1.6f;
-                GUI.Label(new Rect(whole.x, whole.center.y - resultH, whole.width, resultH), _result ?? ResultLine(), _huge);
-                string again = MatchLaunch.FromMenu
-                    ? "Enter / Start — play again     Esc / Select — menu"
-                    : "Enter / Start — play again";
-                GUI.Label(new Rect(whole.x, whole.center.y + (hintH * 0.25f), whole.width, hintH), again, _mid);
-            }
-        }
-
-        private static int FontPixels(float percentOfScreen) =>
-            Mathf.Max(1, Mathf.RoundToInt(Screen.height * percentOfScreen / 100f));
-
-        private static Rect ToPixels(Rect normalised) => new(
-            normalised.x * Screen.width,
-            normalised.y * Screen.height,
-            normalised.width * Screen.width,
-            normalised.height * Screen.height);
     }
 }

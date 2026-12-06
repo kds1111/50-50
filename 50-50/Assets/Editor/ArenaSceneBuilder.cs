@@ -90,7 +90,7 @@ namespace FiftyFifty.EditorTools
 
             GameObject board = GreyboxParts.CreateBoard(new Vector3(0f, 0.4f, -10f));
             var controller = board.GetComponent<BoardController>();
-            var tricks = board.AddComponent<BoardTrickController>();
+            board.AddComponent<BoardTrickController>();
             board.AddComponent<BoardGrindController>();
 
             // Ball on the centre spot. There is no kickoff yet (#22), so after a goal the ball
@@ -103,7 +103,6 @@ namespace FiftyFifty.EditorTools
             board.AddComponent<BallImpact>();
 
             GreyboxParts.CreateCamera(board);
-            CreateHud(controller, tricks);
 
             // The bank (#20), and goal sides by the -Z-is-side-A convention. Same code as the
             // menu item, so a rebuilt scene and a wired one match.
@@ -223,14 +222,6 @@ namespace FiftyFifty.EditorTools
             ArenaParts.CreateWall(
                 new Vector3(-(HalfWidth + (thickness * 0.5f)), y, 0f),
                 new Vector3(thickness, WallHeight, HalfLength * 2f), "Wall -X");
-        }
-
-        private static void CreateHud(BoardController board, BoardTrickController tricks)
-        {
-            var go = new GameObject("Debug HUD");
-            var hud = go.AddComponent<BoardDebugHud>();
-            hud.Board = board;
-            hud.Tricks = tricks;
         }
     }
 }
