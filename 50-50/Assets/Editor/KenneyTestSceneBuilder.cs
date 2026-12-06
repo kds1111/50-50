@@ -33,6 +33,12 @@ namespace FiftyFifty.EditorTools
     /// Player one rides as the skate boy and player two as the skate girl, animated from the
     /// board's state. The board is Kenney's skateboard with the wheels cut off, because it hovers.
     ///
+    /// YOUR MAP. Once the dev has laid the map out by hand, 50-50 > Save Kenney Map As Prefab
+    /// gathers every piece of terrain in the scene into Assets/Kenney/Kenney Map.prefab. From then
+    /// on the build uses that prefab instead of the generated layout, so a rebuild is a fresh
+    /// Arena copy plus the dev's map: new Arena tuning comes in, the layout is never lost. Edit
+    /// the map in the scene, then Save Kenney Map As Prefab again to keep the edits.
+    ///
     /// Menu: 50-50 > Build Kenney Test Scene. Writes Assets/Scenes/KenneyTest.unity.
     /// </summary>
     public static class KenneyTestSceneBuilder
@@ -41,6 +47,8 @@ namespace FiftyFifty.EditorTools
         private const string ScenePath = "Assets/Scenes/KenneyTest.unity";
         private const string Models = "Assets/Kenney/MiniSkate/Models/";
         private const string Generated = "Assets/Kenney/MiniSkate/Generated/";
+        private const string MapPrefab = "Assets/Kenney/Kenney Map.prefab";
+        private const string MapName = "Kenney Map";
 
         /// <summary>
         /// Metres per Kenney tile. Sets the size of every piece of terrain at once: at 4 a quarter
@@ -77,8 +85,13 @@ namespace FiftyFifty.EditorTools
                 !EditorUtility.DisplayDialog(
                     "Replace the Kenney test scene?",
                     $"{ScenePath} already exists. Rebuilding throws it away and makes a fresh one " +
-                    "from Arena. Every change you made to the map by hand, saved or not, is lost " +
-                    "for good.\n\nCommit or duplicate the scene first if you want to keep it.",
+                    "from Arena" +
+                    (AssetDatabase.LoadAssetAtPath<GameObject>(MapPrefab) != null
+                        ? $" plus your map from {MapPrefab}. Map edits made in the scene since you " +
+                          "last ran Save Kenney Map As Prefab are lost for good."
+                        : ". There is no saved map prefab, so every change you made to the map by " +
+                          "hand is lost for good. Run Save Kenney Map As Prefab first to keep it.") +
+                    "\n\nAny board or other tuning done only in this scene is lost too.",
                     "Replace it", "Cancel"))
             {
                 return;
@@ -119,8 +132,18 @@ namespace FiftyFifty.EditorTools
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
             StripTerrain(scene);
-            BuildFloorAndWalls();
-            BuildLayout();
+
+            var savedMap = AssetDatabase.LoadAssetAtPath<GameObject>(MapPrefab);
+
+            if (savedMap != null)
+            {
+                PrefabUtility.InstantiatePrefab(savedMap, scene);
+            }
+            else
+            {
+                BuildFloorAndWalls();
+                BuildLayout();
+            }
 
             foreach (BoardController board in Object.FindObjectsByType<BoardController>(FindObjectsSortMode.None))
             {
@@ -344,7 +367,84 @@ namespace FiftyFifty.EditorTools
         {
             foreach (GameObject root in scene.GetRootGameObjects())
             {
-                bool keep =
+                if (!IsGameplay(root))
+                {
+                    Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Saves every piece of terrain in the open scene, everything that is not gameplay, as
+        /// the map prefab Build Kenney Test Scene uses. Loose pieces are gathered under one
+        /// "Kenney Map" object first; run it again after editing and the edits are saved into the
+        /// prefab.
+        /// </summary>
+        [MenuItem("50-50/Save Kenney Map As Prefab")]
+        public static void SaveMap()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+
+            if (scene.path != ScenePath && !EditorUtility.DisplayDialog(
+                    "Save this scene's map?",
+                    $"The open scene is {scene.name}, not the Kenney test scene. Save its terrain as " +
+                    "the Kenney map anyway?",
+                    "Save it", "Cancel"))
+            {
+                return;
+            }
+
+            GameObject map = scene.GetRootGameObjects().FirstOrDefault(r => r.name == MapName);
+
+            if (map == null)
+            {
+                map = new GameObject(MapName);
+                Undo.RegisterCreatedObjectUndo(map, "Gather Kenney map");
+            }
+
+            int gathered = 0;
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (root != map && !IsGameplay(root))
+                {
+                    Undo.SetTransformParent(root.transform, map.transform, "Gather Kenney map");
+                    gathered++;
+                }
+            }
+
+            bool isOurs = PrefabUtility.IsPartOfPrefabInstance(map) &&
+                          PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(map) == MapPrefab;
+
+            if (isOurs)
+            {
+                PrefabUtility.ApplyPrefabInstance(map, InteractionMode.UserAction);
+            }
+            else
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(MapPrefab) != null && !EditorUtility.DisplayDialog(
+                        "Replace the saved map?",
+                        $"{MapPrefab} already holds a map. Replace it with this scene's?",
+                        "Replace it", "Cancel"))
+                {
+                    return;
+                }
+
+                PrefabUtility.SaveAsPrefabAssetAndConnect(map, MapPrefab, InteractionMode.UserAction);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[50-50] Kenney map saved to {MapPrefab} ({gathered} loose piece(s) gathered). Commit it to keep it safe.");
+        }
+
+        /// <summary>
+        /// Boards, ball, cameras, lights, goals, kickoff spots, the match and the audio. Everything
+        /// else at the root of the scene is map.
+        /// </summary>
+        internal static bool IsGameplay(GameObject root)
+        {
+            return
                     root.GetComponentInChildren<BoardController>(true) != null ||
                     root.GetComponentInChildren<BallController>(true) != null ||
                     root.GetComponentInChildren<MatchDirector>(true) != null ||
@@ -356,12 +456,6 @@ namespace FiftyFifty.EditorTools
                     root.GetComponentInChildren<GameMusic>(true) != null ||
                     root.GetComponentInChildren<SoundDebugOverlay>(true) != null ||
                     root.GetComponentInChildren<BoardDebugHud>(true) != null;
-
-                if (!keep)
-                {
-                    Object.DestroyImmediate(root);
-                }
-            }
         }
 
         private static void BuildFloorAndWalls()

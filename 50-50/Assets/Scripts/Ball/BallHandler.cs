@@ -34,10 +34,11 @@ namespace FiftyFifty.Ball
         public BoardController Board;
 
         [Header("Carry point")]
-        [Tooltip("Where the ball sits while carried, in local space. Held out in front at chest " +
+        [Tooltip("Where the ball sits while carried, relative to the way the rider faces: X right, " +
+                 "Y up, Z forward. Held out in front at chest height, a little to the right. The " +
                  "height: the shrink is what makes that readable — a full-size ball there would " +
                  "sit in the middle of the screen, in the lane you are about to punch it down.")]
-        public Vector3 CarryOffset = new Vector3(0f, 1.05f, 0.45f);
+        public Vector3 CarryOffset = new Vector3(0.25f, 1.05f, 0.45f);
 
         [Tooltip("Hold the ball clear of the body by its own size, so making the ball bigger " +
                  "pushes it further out instead of burying it in the rider.")]
@@ -202,8 +203,11 @@ namespace FiftyFifty.Ball
 
         // A dummy never moves, so reading its transform is safe. A board's transform is the
         // rendered pose during the physics step and must never be read there.
+        //
+        // The rider's facing, not the board's nose: the ball is carried in front of the rider as
+        // seen, and punched the way they face, whichever end of the board leads.
         private Quaternion BodyRotation =>
-            Board != null ? Quaternion.Euler(0f, Board.Heading, 0f) : transform.rotation;
+            Board != null ? Quaternion.Euler(0f, Board.FacingHeading, 0f) : transform.rotation;
 
         private Vector3 BodyVelocity =>
             Board != null && Board.Body != null ? Board.Body.linearVelocity : Vector3.zero;

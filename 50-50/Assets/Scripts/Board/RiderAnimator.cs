@@ -18,8 +18,14 @@ namespace FiftyFifty.Board
         [Tooltip("Barely moving on the ground.")]
         public string StandState = "skate-stand";
 
-        [Tooltip("Moving on the ground.")]
+        [Tooltip("Moving on the ground and pushing: the throttle is held.")]
         public string RideState = "skate";
+
+        [Tooltip("Moving on the ground without the throttle: rolling along, no pushing.")]
+        public string CoastState = "skate-stand";
+
+        [Tooltip("How far the throttle must be pressed, 0 to 1, to count as pushing.")]
+        [Range(0f, 1f)] public float ThrottleDeadzone = 0.1f;
 
         [Tooltip("In the air, no trick running.")]
         public string AirState = "skate-air";
@@ -39,11 +45,24 @@ namespace FiftyFifty.Board
         [Tooltip("Seconds one animation takes to blend into the next.")]
         public float BlendSeconds = 0.15f;
 
+        [Header("Facing")]
+        [Tooltip("Turn the model to face the way the board is travelling (the board's Facing " +
+                 "settings decide how quickly). Off: the model faces the board's nose.")]
+        public bool FaceTravel = true;
+
+        [Tooltip("Degrees added to the model's facing, if the model itself is built facing another way.")]
+        public float ModelYawOffset;
+
+        [Tooltip("Extra smoothing on screen, per second, so the turn looks smooth between physics " +
+                 "steps. Higher = tighter to the physics.")]
+        public float VisualSmoothing = 20f;
+
         private Animator _animator;
         private BoardController _board;
         private BoardGrindController _grind;
         private BoardTrickController _tricks;
         private string _playing;
+        private float _yaw;
 
         private void Awake()
         {
@@ -55,6 +74,22 @@ namespace FiftyFifty.Board
         }
 
         private void OnEnable() => _playing = null;
+
+        /// <summary>
+        /// The model's turn on the board: the gap between the way the rider faces and the board's
+        /// nose. After the board has moved this frame, so it never lags a frame behind.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (_board == null)
+            {
+                return;
+            }
+
+            float target = (FaceTravel ? Mathf.DeltaAngle(_board.Heading, _board.FacingHeading) : 0f) + ModelYawOffset;
+            _yaw = Mathf.LerpAngle(_yaw, target, 1f - Mathf.Exp(-VisualSmoothing * Time.deltaTime));
+            transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+        }
 
         private void Update()
         {
@@ -77,9 +112,13 @@ namespace FiftyFifty.Board
             {
                 wanted = _tricks != null && _tricks.InNamedTrick ? TrickState : AirState;
             }
+            else if (_board.Speed <= RideSpeed)
+            {
+                wanted = StandState;
+            }
             else
             {
-                wanted = _board.Speed > RideSpeed ? RideState : StandState;
+                wanted = _board.LastInput.Throttle > ThrottleDeadzone ? RideState : CoastState;
             }
 
             if (string.IsNullOrEmpty(wanted) || wanted == _playing)

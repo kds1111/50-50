@@ -184,6 +184,20 @@ namespace FiftyFifty.Board
         [Tooltip("Seconds for grip to ramp back after the powerslide is released.")]
         public float PowerslideRecoverySeconds = 0.35f;
 
+        [Header("Facing")]
+        [Tooltip("How quickly the rider, and a carried ball, turn to face the way the board is " +
+                 "travelling. Higher = quicker. It eases round, never snaps.")]
+        public float FacingSmoothing = 6f;
+
+        [Tooltip("Speed, m/s, below which the rider faces the way the board is pointed rather than " +
+                 "the way it is drifting, so a nudge at rest does not swing the rider round.")]
+        public float FacingMinSpeed = 1f;
+
+        [Tooltip("In the air, keep facing the way you are travelling. Off: the rider turns with the " +
+                 "board in the air, so a spin reads as a spin rather than the board turning under a " +
+                 "rider who stays still.")]
+        public bool FaceMomentumInAir = false;
+
         [Header("Slope")]
         [Tooltip("How quickly the board tilts to match the ground it is riding. Higher = snappier.")]
         public float SlopeFollowSpeed = 12f;
@@ -330,6 +344,13 @@ namespace FiftyFifty.Board
         /// </summary>
         public float DriveHeading => _heading + (_leadEnd < 0f ? 180f : 0f);
 
+        /// <summary>
+        /// The way the rider faces, compass degrees: eased toward the direction of travel. The
+        /// rider model and a carried ball both follow it, so the ball is always in front of the
+        /// rider as seen.
+        /// </summary>
+        public float FacingHeading => _facing;
+
         /// <summary>The physics body. Read its pose rather than the transform — with
         /// interpolation on, the transform is the rendered pose, not the simulated one.</summary>
         public Rigidbody Body => _rb;
@@ -461,6 +482,8 @@ namespace FiftyFifty.Board
         private Vector3 _groundNormal = Vector3.up;
         private Vector3 _surfaceUp = Vector3.up;
         private bool _holdingRampAngle;
+        private float _facing;
+        private float _facingLastHeading;
         private bool _groundedLastOrientation;
         private Vector3 _holdUp = Vector3.up;
         private float _holdTakeoffY;
@@ -521,6 +544,8 @@ namespace FiftyFifty.Board
             _grip = SidewaysGrip;
             _spawnHeading = transform.eulerAngles.y;
             _heading = _spawnHeading;
+            _facing = _heading;
+            _facingLastHeading = _heading;
             _surfaceUp = Vector3.up;
         }
 
@@ -596,6 +621,7 @@ namespace FiftyFifty.Board
             ApplyHeadingFlip();
             UpdateDisturbance(dt);
             ApplyOrientation(dt);
+            UpdateFacing(dt);
 
             _popTimer = Mathf.Max(0f, _popTimer - dt);
             _popIgnoreTimer = Mathf.Max(0f, _popIgnoreTimer - dt);
@@ -1161,6 +1187,30 @@ namespace FiftyFifty.Board
         }
 
         /// <summary>
+        /// Eases the rider's facing toward the way the board is travelling: the flat direction of
+        /// its velocity, or, when barely moving, the way it is being driven. In the air it turns
+        /// with the board instead, unless Face Momentum In Air is on.
+        /// </summary>
+        private void UpdateFacing(float dt)
+        {
+            float spun = Mathf.DeltaAngle(_facingLastHeading, _heading);
+            _facingLastHeading = _heading;
+
+            if (!_grounded && !FaceMomentumInAir)
+            {
+                _facing += spun;
+                return;
+            }
+
+            Vector3 flat = Vector3.ProjectOnPlane(_rb.linearVelocity, Vector3.up);
+            float target = flat.magnitude >= FacingMinSpeed
+                ? Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg
+                : DriveHeading;
+
+            _facing = Mathf.LerpAngle(_facing, target, 1f - Mathf.Exp(-FacingSmoothing * dt));
+        }
+
+        /// <summary>
         /// The board just left the surface. Off a steep face, or out of a coping grind that asked
         /// for it, it keeps that angle in the air until it lands.
         /// </summary>
@@ -1278,6 +1328,8 @@ namespace FiftyFifty.Board
             _rb.linearVelocity = Vector3.zero;
             _rb.angularVelocity = Vector3.zero;
             _heading = heading;
+            _facing = heading;
+            _facingLastHeading = heading;
             _surfaceUp = Vector3.up;
             _holdingRampAngle = false;
             _hasPendingHold = false;
