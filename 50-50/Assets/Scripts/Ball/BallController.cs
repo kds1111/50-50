@@ -295,6 +295,22 @@ namespace FiftyFifty.Ball
             transform.position = position;
         }
 
+        /// <summary>
+        /// A carried ball jumps with its carrier through a portal goal. Without this it would
+        /// glide across the whole map behind them, because a carried ball follows by MovePosition.
+        /// </summary>
+        public void TeleportCarried(Vector3 worldPoint)
+        {
+            if (!_carried)
+            {
+                return;
+            }
+
+            _carryPoint = worldPoint;
+            _rb.position = worldPoint;
+            transform.position = worldPoint;
+        }
+
         public void ResetToSpawn()
         {
             ResetTo(_spawnPosition);

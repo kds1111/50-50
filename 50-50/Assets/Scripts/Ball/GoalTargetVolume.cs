@@ -82,9 +82,24 @@ namespace FiftyFifty.Ball
         {
             var ball = other.GetComponentInParent<BallController>();
 
-            if (ball == null || _lockoutRemaining > 0f)
+            if (ball != null)
             {
-                return;
+                Enter(ball, ball.Velocity);
+            }
+        }
+
+        /// <summary>
+        /// A goal from something that is not the match ball: the Homing Ball power-up. Same
+        /// rules as the match ball (lockout, match phase, banks settled, Scored raised), and no
+        /// ball return. True when it counted.
+        /// </summary>
+        public bool ScoreFrom(Vector3 velocity) => Enter(null, velocity);
+
+        private bool Enter(BallController ball, Vector3 velocity)
+        {
+            if (_lockoutRemaining > 0f)
+            {
+                return false;
             }
 
             // #29: a goal only counts while the match is being played — and an entry that does
@@ -94,11 +109,11 @@ namespace FiftyFifty.Ball
             // and swallowed the first real goal of resumed play.
             if (!MatchAllowsScoring)
             {
-                return;
+                return false;
             }
 
             _entries++;
-            _lastEntrySpeed = ball.Velocity.magnitude;
+            _lastEntrySpeed = velocity.magnitude;
             _lockoutRemaining = LockoutSeconds;
 
             Debug.Log($"[50-50] Goal #{_entries} in side {DefendedBy}'s net at {_lastEntrySpeed:0.0} m/s");
@@ -111,11 +126,13 @@ namespace FiftyFifty.Ball
 
             Scored?.Invoke(this);
 
-            if (ReturnBallAfterEntry)
+            if (ReturnBallAfterEntry && ball != null)
             {
                 _pending = ball;
                 _returnRemaining = ReturnDelay;
             }
+
+            return true;
         }
 
         /// <summary>

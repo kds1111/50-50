@@ -157,6 +157,15 @@ namespace FiftyFifty.Ball
 
         public bool Carrying => _carrying;
 
+        /// <summary>
+        /// Set by the power-ups while a player holds an item: punch fires the item instead, so
+        /// this handler does not punch. Only while not carrying; a carrier punches as normal.
+        /// </summary>
+        [System.NonSerialized] public bool PunchSuppressed;
+
+        /// <summary>Set by the Helmet power-up: nobody can strip the ball from this player.</summary>
+        [System.NonSerialized] public bool StripImmune;
+
         /// <summary>Would a punch connect right now? On the HUD, so a whiff is legible.</summary>
         public bool BallInPunchArc => Ball != null && !Ball.Carried && InPunchArc();
         public float HoldRemaining => _holdRemaining;
@@ -281,7 +290,7 @@ namespace FiftyFifty.Ball
                 RefillHoldMeter(dt);
             }
 
-            if (input.PunchPressed)
+            if (input.PunchPressed && (_carrying || !PunchSuppressed))
             {
                 TryPunch();
             }
@@ -429,6 +438,12 @@ namespace FiftyFifty.Ball
             // to decide is worth keeping.
             if (Ball.Carried && Ball.Holder is BallHandler victim && victim != this)
             {
+                if (victim.StripImmune)
+                {
+                    _lastEvent = "punch — blocked (helmet)";
+                    return;
+                }
+
                 victim.ForceRelease();
 
                 if (!StripSendsBall)

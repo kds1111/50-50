@@ -135,6 +135,8 @@ namespace FiftyFifty.Match
 
         public PlayerBank PlayerBankOf(int index) => _players[index].Bank;
 
+        public BoardController PlayerBoard(int index) => _players[index].Board;
+
         public Side PlayerSide(int index) => _players[index].Side;
 
         /// <summary>Seconds left on the match clock.</summary>

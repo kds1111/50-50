@@ -452,6 +452,12 @@ namespace FiftyFifty.Board
         /// <summary>Scales top speed from outside: the carry debuff, or 0 while knocked down.</summary>
         [System.NonSerialized] public float ExternalTopSpeedScale = 1f;
 
+        /// <summary>
+        /// A second top-speed multiplier, for power-ups (the Helmet). Separate from
+        /// ExternalTopSpeedScale because the ball handler rewrites that one every step.
+        /// </summary>
+        [System.NonSerialized] public float ItemTopSpeedScale = 1f;
+
         /// <summary>Scales steering from outside, same idea.</summary>
         [System.NonSerialized] public float ExternalTurnScale = 1f;
 
@@ -847,7 +853,7 @@ namespace FiftyFifty.Board
 
             bool throttleAllowed = !(_powersliding && PowerslideBlocksThrottle);
 
-            if (throttleAllowed && _input.Throttle > 0.01f && forwardSpeed < TopSpeed * ExternalTopSpeedScale)
+            if (throttleAllowed && _input.Throttle > 0.01f && forwardSpeed < TopSpeed * ExternalTopSpeedScale * ItemTopSpeedScale)
             {
                 _rb.AddForce(forward * (_input.Throttle * Acceleration), ForceMode.Acceleration);
             }
@@ -878,7 +884,7 @@ namespace FiftyFifty.Board
                 return;
             }
 
-            if (forwardSpeed > -ReverseTopSpeed * ExternalTopSpeedScale)
+            if (forwardSpeed > -ReverseTopSpeed * ExternalTopSpeedScale * ItemTopSpeedScale)
             {
                 _rb.AddForce(-forward * (_input.Brake * ReverseAcceleration), ForceMode.Acceleration);
             }
@@ -1350,6 +1356,31 @@ namespace FiftyFifty.Board
             _rb.rotation = upright;
             transform.SetPositionAndRotation(position, upright);
             _timeInAir = 0f;
+        }
+
+        /// <summary>
+        /// Move the board somewhere else mid-ride, turned about the vertical by yawDelta degrees,
+        /// with a new velocity. For a portal goal: unlike RespawnAt it keeps everything the board
+        /// is doing (airborne, spinning, riding fakie), turned as one piece. Only a ramp-angle
+        /// hold is dropped, because the ramp it was holding is now somewhere else.
+        /// </summary>
+        public void Teleport(Vector3 position, float yawDelta, Vector3 velocity)
+        {
+            Quaternion turn = Quaternion.Euler(0f, yawDelta, 0f);
+            Quaternion rotation = turn * _rb.rotation;
+
+            _heading += yawDelta;
+            _facing += yawDelta;
+            _facingLastHeading += yawDelta;
+            _surfaceUp = turn * _surfaceUp;
+            _holdingRampAngle = false;
+            _hasPendingHold = false;
+
+            _rb.position = position;
+            _rb.rotation = rotation;
+            _rb.linearVelocity = velocity;
+            _rb.angularVelocity = Vector3.zero;
+            transform.SetPositionAndRotation(position, rotation);
         }
 
         /// <summary>Back to where the board started the scene: the debug reset, and the bail's last resort when no safe point exists.</summary>

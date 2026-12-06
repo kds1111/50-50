@@ -108,6 +108,9 @@ namespace FiftyFifty.EditorTools
             routed += Route<MatchAudio>(mixer, "Match");
             routed += Route<BankAudio>(mixer, "Bank");
             routed += Route<StartMenu>(mixer, "Menu");
+            routed += Route<GoalPortal>(mixer, "Match");
+            routed += Route<GoalBurst>(mixer, "Match");
+            routed += Route<FiftyFifty.Items.PlayerItems>(mixer, "Match");
             return routed;
         }
 

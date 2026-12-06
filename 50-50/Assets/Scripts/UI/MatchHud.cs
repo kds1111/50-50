@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FiftyFifty.Items;
 using FiftyFifty.Match;
 using FiftyFifty.Scoring;
 using TMPro;
@@ -52,6 +53,10 @@ namespace FiftyFifty.UI
         [Tooltip("Gap, in pixels, between the bank and its half's bottom right corner.")]
         public float BankMargin = 36f;
 
+        [Header("Power-up")]
+        [Tooltip("Size of the held-item line, bottom left of each player's half.")]
+        public float ItemSize = 40f;
+
         [Header("Banners")]
         [Tooltip("The kickoff countdown and GO.")]
         public float BannerSize = 150f;
@@ -69,6 +74,8 @@ namespace FiftyFifty.UI
             public TextMeshProUGUI Bank;
             public TextMeshProUGUI Event;
             public TextMeshProUGUI Banner;
+            public TextMeshProUGUI Item;
+            public PlayerItems Items;
         }
 
         private MatchDirector _director;
@@ -118,6 +125,11 @@ namespace FiftyFifty.UI
                 view.Bank = GameUI.Text(bank, "Value", _style, BankSize, side, TextAlignmentOptions.BottomRight);
                 view.Event = GameUI.Text(bank, "Event", _style, BankEventSize, _style != null ? _style.Gold : Color.yellow, TextAlignmentOptions.BottomRight);
                 view.BankLabel.text = "BANK";
+
+                RectTransform item = GameUI.Pin(view.Region, "Item", Vector2.zero, Vector2.zero, Vector2.zero);
+                view.Item = GameUI.Text(item, "Text", _style, ItemSize, cream, TextAlignmentOptions.BottomLeft);
+                var board = _director.PlayerBoard(i);
+                view.Items = board != null ? board.GetComponent<PlayerItems>() : null;
 
                 RectTransform middle = GameUI.Pin(view.Region, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
                 view.Banner = GameUI.Text(middle, "Text", _style, BannerSize, cream, TextAlignmentOptions.Center);
@@ -191,7 +203,40 @@ namespace FiftyFifty.UI
 
                 view.Banner.fontSize = BannerSize;
                 Set(view.Banner, banner);
+
+                var itemPin = (RectTransform)view.Item.transform.parent;
+                itemPin.anchoredPosition = new Vector2(BankMargin, BankMargin);
+                var itemRect = (RectTransform)view.Item.transform;
+                view.Item.fontSize = ItemSize;
+                itemRect.anchorMin = itemRect.anchorMax = Vector2.zero;
+                itemRect.pivot = Vector2.zero;
+                itemRect.sizeDelta = new Vector2(ItemSize * 12f, ItemSize * 1.2f);
+                itemRect.anchoredPosition = Vector2.zero;
+                Set(view.Item, ItemLine(view.Items));
             }
+        }
+
+        /// <summary>What the player holds, or how long the Helmet has left. Empty with nothing.</summary>
+        private static string ItemLine(PlayerItems items)
+        {
+            if (items == null || !items.isActiveAndEnabled)
+            {
+                return "";
+            }
+
+            if (items.Protected)
+            {
+                return $"HELMET  {Mathf.CeilToInt(items.HelmetRemaining)}";
+            }
+
+            return items.Held switch
+            {
+                ItemKind.FreezeGun => "FREEZE GUN",
+                ItemKind.Landmine => "LANDMINE",
+                ItemKind.Helmet => "HELMET",
+                ItemKind.HomingBall => "HOMING BALL!",
+                _ => "",
+            };
         }
 
         private static void Stack(TextMeshProUGUI text, float size, float y)

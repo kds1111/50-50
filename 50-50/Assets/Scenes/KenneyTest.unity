@@ -130,6 +130,8 @@ GameObject:
   - component: {fileID: 1793553}
   - component: {fileID: 1793555}
   - component: {fileID: 1793554}
+  - component: {fileID: 1793556}
+  - component: {fileID: 1793557}
   m_Layer: 0
   m_Name: Volume
   m_TagString: Untagged
@@ -192,6 +194,74 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 11.25, y: 5, z: 0.6}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1793556
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1793552}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c203290dcf844c9ebbfcfe591572461, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Match.GoalPortal
+  Exit: {fileID: 1099880710}
+  TeleportPlayers: 1
+  ExitDistance: 1.5
+  MinExitSpeed: 3
+  EdgeMargin: 0.6
+  KeepVerticalSpeed: 1
+  CooldownSeconds: 0.5
+  IntoGoalIsBackward: 0
+  TeleportClips:
+  - {fileID: 8300000, guid: 387ae2f1bd4384d18869a323a2a99d19, type: 3}
+  TeleportVolume: 0.8
+  Output: {fileID: 24300052, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  ShowPortal: 1
+  SwirlMaterial: {fileID: 2100000, guid: 3d23f3971168d4bc9b9b3d5efea85fd5, type: 2}
+  UseDefendingSideColour: 1
+  PortalColour: {r: 0.3, g: 0.55, b: 1, a: 1}
+  Glow: 2.2
+  SpinSpeed: 1.5
+  Opacity: 0.9
+  LightIntensity: 3
+  LightRange: 9
+  FlareSeconds: 1.2
+  FlareShake: 0.12
+  FlareLightBoost: 3
+  TeleportPulse: 0.35
+--- !u!114 &1793557
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1793552}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fabe717f2941e425c83f58223ebe498a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Match.GoalBurst
+  ConfettiMaterial: {fileID: 2100000, guid: cade67d27ea7f4b61888ecbe35e94ae1, type: 2}
+  Count: 220
+  Speed: {x: 8, y: 16}
+  SpreadAngle: 35
+  UpAngle: 40
+  StartHeight: 0.4
+  Size: {x: 0.12, y: 0.26}
+  Lifetime: {x: 2.5, y: 3.5}
+  Gravity: 0.6
+  Flutter: 1.5
+  AirDrag: 0.08
+  FloatSpeed: 2.5
+  ExtraColours:
+  - {r: 1, g: 0.95, b: 0.86, a: 1}
+  - {r: 1, g: 0.85, b: 0.42, a: 1}
+  PopClips:
+  - {fileID: 8300000, guid: af70e44c006514364a40a3b0d5b38b40, type: 3}
+  PopVolume: 0.8
+  Output: {fileID: 24300052, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
 --- !u!1 &66051335
 GameObject:
   m_ObjectHideFlags: 0
@@ -2448,6 +2518,7 @@ MonoBehaviour:
   BankEventSize: 32
   BankEventSeconds: 3
   BankMargin: 36
+  ItemSize: 40
   BannerSize: 190
   ResultSize: 110
   HintSize: 36
@@ -2867,6 +2938,8 @@ GameObject:
   - component: {fileID: 1099880706}
   - component: {fileID: 1099880708}
   - component: {fileID: 1099880707}
+  - component: {fileID: 1099880710}
+  - component: {fileID: 1099880709}
   m_Layer: 0
   m_Name: Volume
   m_TagString: Untagged
@@ -2929,6 +3002,74 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 11.25, y: 5, z: 0.6}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1099880709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1099880705}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fabe717f2941e425c83f58223ebe498a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Match.GoalBurst
+  ConfettiMaterial: {fileID: 2100000, guid: cade67d27ea7f4b61888ecbe35e94ae1, type: 2}
+  Count: 220
+  Speed: {x: 8, y: 16}
+  SpreadAngle: 35
+  UpAngle: 40
+  StartHeight: 0.4
+  Size: {x: 0.12, y: 0.26}
+  Lifetime: {x: 2.5, y: 3.5}
+  Gravity: 0.6
+  Flutter: 1.5
+  AirDrag: 0.08
+  FloatSpeed: 2.5
+  ExtraColours:
+  - {r: 1, g: 0.95, b: 0.86, a: 1}
+  - {r: 1, g: 0.85, b: 0.42, a: 1}
+  PopClips:
+  - {fileID: 8300000, guid: af70e44c006514364a40a3b0d5b38b40, type: 3}
+  PopVolume: 0.8
+  Output: {fileID: 24300052, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+--- !u!114 &1099880710
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1099880705}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c203290dcf844c9ebbfcfe591572461, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Match.GoalPortal
+  Exit: {fileID: 1793556}
+  TeleportPlayers: 1
+  ExitDistance: 1.5
+  MinExitSpeed: 3
+  EdgeMargin: 0.6
+  KeepVerticalSpeed: 1
+  CooldownSeconds: 0.5
+  IntoGoalIsBackward: 0
+  TeleportClips:
+  - {fileID: 8300000, guid: 387ae2f1bd4384d18869a323a2a99d19, type: 3}
+  TeleportVolume: 0.8
+  Output: {fileID: 24300052, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  ShowPortal: 1
+  SwirlMaterial: {fileID: 2100000, guid: 3d23f3971168d4bc9b9b3d5efea85fd5, type: 2}
+  UseDefendingSideColour: 1
+  PortalColour: {r: 0.3, g: 0.55, b: 1, a: 1}
+  Glow: 2.2
+  SpinSpeed: 1.5
+  Opacity: 0.9
+  LightIntensity: 3
+  LightRange: 9
+  FlareSeconds: 1.2
+  FlareShake: 0.12
+  FlareLightBoost: 3
+  TeleportPulse: 0.35
 --- !u!1 &1177962485
 GameObject:
   m_ObjectHideFlags: 0
@@ -4352,6 +4493,7 @@ GameObject:
   - component: {fileID: 1858840224}
   - component: {fileID: 1858840225}
   - component: {fileID: 1858840226}
+  - component: {fileID: 1858840227}
   m_Layer: 0
   m_Name: Board
   m_TagString: Untagged
@@ -4439,9 +4581,9 @@ MonoBehaviour:
   MaxSpringAcceleration: 220
   GroundedTolerance: 0.06
   Acceleration: 14
-  TopSpeed: 12
+  TopSpeed: 14
   RollingResistance: 0.25
-  BrakeStrength: 9
+  BrakeStrength: 5
   ReverseEnabled: 1
   ReverseThreshold: 0.4
   ReverseAcceleration: 7
@@ -4758,8 +4900,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.BoardAudio
   Output: {fileID: 24300032, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
-  HoverIdleLoop: {fileID: 8300000, guid: ddb72a57dab4f457494a3f5ad781f784, type: 3}
-  HoverIdleVolume: 0.071
+  HoverIdleLoop: {fileID: 0}
+  HoverIdleVolume: 0
   HoverMoveLoop: {fileID: 8300000, guid: acf9a7f34d9ca4dcab87fd38a761d374, type: 3}
   HoverMoveVolume: 0.566
   HoverFullSpeed: 12
@@ -4967,6 +5109,65 @@ MonoBehaviour:
   Models:
   - {fileID: 327877652654715430}
   - {fileID: 2920201073376682007}
+--- !u!114 &1858840227
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1858840212}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d896688600e1240279bf8dff435deaaa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Items.PlayerItems
+  FreezeShotSpeed: 24
+  FreezeTurnRate: 220
+  FreezeShotLifetime: 3
+  FreezeHitRadius: 1.3
+  FreezeIceSeconds: 1.2
+  FreezeColour: {r: 0.55, g: 0.9, b: 1, a: 1}
+  MineDropDistance: 1.6
+  MineArmSeconds: 1
+  MineTriggerRadius: 1.2
+  MineLifetime: 30
+  MineBlastLift: 6
+  MineColour: {r: 1, g: 0.25, b: 0.2, a: 1}
+  HelmetSeconds: 6
+  HelmetTopSpeedScale: 1.35
+  HelmetSize: 0.45
+  HelmetFallbackHeight: 1.7
+  HelmetColour: {r: 1, g: 0.82, b: 0.3, a: 1}
+  HomingFlightSeconds: 3
+  HomingMinSpeed: 10
+  HomingArcHeight: 6
+  HomingPunchRange: 3
+  HomingDeflect: {x: 14, y: 6}
+  HomingBallSize: 0.7
+  HomingColour: {r: 1, g: 0.55, b: 1, a: 1}
+  EffectMaterial: {fileID: 2100000, guid: 3d23f3971168d4bc9b9b3d5efea85fd5, type: 2}
+  SparkMaterial: {fileID: 2100000, guid: cade67d27ea7f4b61888ecbe35e94ae1, type: 2}
+  PickupClips:
+  - {fileID: 8300000, guid: ceafc6ae38df24fa98569eb134f216b9, type: 3}
+  FreezeFireClips:
+  - {fileID: 8300000, guid: f0e07aa4aed484edcbe023991d677d5e, type: 3}
+  FreezeHitClips:
+  - {fileID: 8300000, guid: 61979523e26cf4bfb9f3af304fa0ef04, type: 3}
+  MineDropClips:
+  - {fileID: 8300000, guid: 5bee5a1ff28a3407d8ccbf4971066953, type: 3}
+  MineBlastClips:
+  - {fileID: 8300000, guid: f150e48598d8b4027800501a2da56bae, type: 3}
+  HelmetClips:
+  - {fileID: 8300000, guid: 7a9a02ec8d9f54aa4b7a9ae708027d1c, type: 3}
+  HomingLaunchClips:
+  - {fileID: 8300000, guid: d0c36df0ae4f24b9b90ead4c75567622, type: 3}
+  BlockedClips:
+  - {fileID: 8300000, guid: f3ca2c92a39da45bf9e7513717392770, type: 3}
+  Volume: 0.9
+  Output: {fileID: 24300052, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+  _held: 0
+  _helmetRemaining: 0
+  _lastEvent: '-'
 --- !u!21 &1906011848
 Material:
   serializedVersion: 8
@@ -5641,10 +5842,6 @@ PrefabInstance:
     - target: {fileID: 5952065291898040096, guid: 8e144ed239d6749fca2d7355fee6852f, type: 3}
       propertyPath: m_Name
       value: Kenney Map
-      objectReference: {fileID: 0}
-    - target: {fileID: 6389779793058604208, guid: 8e144ed239d6749fca2d7355fee6852f, type: 3}
-      propertyPath: Size.z
-      value: 95
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -158,6 +158,8 @@ namespace FiftyFifty.EditorTools
                 EditorUtility.SetDirty(director);
             }
 
+            PortalWiring.WireOpenScene();
+            PowerUpWiring.WireOpenScene();
             AddToBuildSettings();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
