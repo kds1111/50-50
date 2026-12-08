@@ -477,6 +477,15 @@ namespace FiftyFifty.Board
         public event System.Action Popped;
 
         /// <summary>
+        /// Stop the wheels finding the ground for a moment, as an ollie does, so a launch from
+        /// outside (the dive) is not pulled back down by the suspension on its first step.
+        /// </summary>
+        public void SuppressGroundFor(float seconds)
+        {
+            _popIgnoreTimer = Mathf.Max(_popIgnoreTimer, seconds);
+        }
+
+        /// <summary>
         /// The board just touched down — the ground or a rail — with the seconds it spent in the
         /// air. Raised inside the physics step, for presentation only.
         /// </summary>

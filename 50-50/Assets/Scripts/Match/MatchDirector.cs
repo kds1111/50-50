@@ -64,6 +64,14 @@ namespace FiftyFifty.Match
         [Tooltip("Seconds everyone is held on their spot before \"go\".")]
         public float CountdownSeconds = 2f;
 
+        [Tooltip("On \"go\", the ball rolls toward one player's kickoff spot. Toward Trailing: " +
+                 "the lower score gets it, a coin flip when level. Coin Flip: always 50/50. " +
+                 "Off: the ball just drops.")]
+        public KickoffLeanMode KickoffLean = KickoffLeanMode.TowardTrailing;
+
+        [Tooltip("How fast the kickoff ball rolls toward the favoured player, m/s.")]
+        public float KickoffLeanSpeed = 4f;
+
         [Header("Match timer")]
         [Tooltip("Unpolished, for playing with friends. Starts with the match; stops during kickoffs.")]
         public bool TimerEnabled;
@@ -138,6 +146,8 @@ namespace FiftyFifty.Match
         public BoardController PlayerBoard(int index) => _players[index].Board;
 
         public Side PlayerSide(int index) => _players[index].Side;
+
+        public BoardChaseCamera PlayerCamera(int index) => _players[index].Camera;
 
         /// <summary>Seconds left on the match clock.</summary>
         public float ClockRemaining => _flow.ClockRemaining;
@@ -391,6 +401,11 @@ namespace FiftyFifty.Match
                 // Presentation time on purpose (#26): this deadline is read only by the HUD and
                 // feeds nothing simulated, so it may use the clock the display runs on.
                 _goShownUntil = Time.time + 0.7f;
+
+                if (KickoffEnabled)
+                {
+                    PushKickoffBall();
+                }
             }
 
             if ((signal & MatchSignal.Ended) != 0)
@@ -412,6 +427,7 @@ namespace FiftyFifty.Match
             {
                 p.Tricks?.CancelForKickoff();
                 p.Grinds?.CancelForKickoff();
+                if (p.Board.TryGetComponent(out BoardDive dive)) dive.CancelForKickoff();
                 p.Handler?.ResetPossession();
                 p.Input?.ClearGrabToggle();
 
@@ -433,6 +449,35 @@ namespace FiftyFifty.Match
             {
                 _ball.ResetToSpawn();
             }
+        }
+
+        /// <summary>
+        /// On "go": roll the ball, flat, toward the favoured side's kickoff spot.
+        /// </summary>
+        private void PushKickoffBall()
+        {
+            if (_ball == null || _ball.Carried || _players.Count == 0)
+            {
+                return;
+            }
+
+            Side? side = global::FiftyFifty.Match.KickoffLean.Favoured(KickoffLean, ScoreFor(Side.A), ScoreFor(Side.B), UnityEngine.Random.value);
+
+            if (side == null)
+            {
+                return;
+            }
+
+            (Vector3 spot, float _) = SpotFor(side.Value);
+            Vector3 toward = spot - _ball.Position;
+            toward.y = 0f;
+
+            if (toward.sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+
+            _ball.Push(toward.normalized * KickoffLeanSpeed);
         }
 
         /// <summary>

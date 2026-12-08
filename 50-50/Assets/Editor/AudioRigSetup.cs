@@ -13,7 +13,7 @@ namespace FiftyFifty.EditorTools
     /// <summary>
     /// Puts the sound components into the open scene: a SplitScreenAudio to tune the mix on, a
     /// GameMusic, a BoardAudio on every board (and a BankAudio on every board with a bank), a
-    /// MatchAudio beside the MatchDirector, and the temporary SoundDebugOverlay. Then routes each
+    /// MatchAudio beside the MatchDirector. Then routes each
     /// sound component to its group in Assets/AudioMix/Game.mixer (Music, Board, Ball, Match, Bank,
     /// Menu, with SFX as the fallback), wherever no group is set yet. Anything already there
     /// is left alone, tuning and clips included, so running it twice is harmless. Undoable.
@@ -67,14 +67,6 @@ namespace FiftyFifty.EditorTools
                     Undo.AddComponent<MatchAudio>(director.gameObject);
                     added++;
                 }
-            }
-
-            if (Object.FindFirstObjectByType<SoundDebugOverlay>() == null)
-            {
-                var go = new GameObject("Sound Debug Overlay (temp)");
-                go.AddComponent<SoundDebugOverlay>();
-                Undo.RegisterCreatedObjectUndo(go, "Add Sound Debug Overlay");
-                added++;
             }
 
             added += RouteToMixer();

@@ -168,6 +168,51 @@ namespace FiftyFifty.Ball
 
         /// <summary>Would a punch connect right now? On the HUD, so a whiff is legible.</summary>
         public bool BallInPunchArc => Ball != null && !Ball.Carried && InPunchArc();
+
+        /// <summary>
+        /// Would pressing punch right now do something to the ball? A loose ball in the arc, or
+        /// an opponent carrying it within reach (a strip). False while carrying (that is a shot,
+        /// not a reach), on cooldown, while an item would fire instead, or against a helmet.
+        /// The reach ring shows exactly this.
+        /// </summary>
+        public bool PunchWouldConnect
+        {
+            get
+            {
+                if (!PunchEnabled || Ball == null || _carrying || PunchSuppressed || _punchCooldownRemaining > 0f)
+                {
+                    return false;
+                }
+
+                if (Board != null && Board.Frozen)
+                {
+                    return false;
+                }
+
+                if (Ball.Carried && !(Ball.Holder is BallHandler victim && victim != this && !victim.StripImmune))
+                {
+                    return false;
+                }
+
+                return InPunchArc();
+            }
+        }
+
+        /// <summary>
+        /// The punch button swung: a punch, a whiff, a shot from a carry, or an item fired.
+        /// Raised once per swing that got past the cooldown. The swing animation and sound hang
+        /// off this.
+        /// </summary>
+        public event System.Action Swung;
+
+        /// <summary>The punch hit the ball (a punch, a shot from a carry, or a strip), at the ball's position.</summary>
+        public event System.Action<Vector3> Struck;
+
+        /// <summary>Tell the swing animation and sound that the punch button swung for something else (an item).</summary>
+        public void AnnounceSwing() => Swung?.Invoke();
+
+        /// <summary>Tell the hit burst something else (the dive) knocked the ball, at this position.</summary>
+        public void AnnounceStrike(Vector3 at) => Struck?.Invoke(at);
         public float HoldRemaining => _holdRemaining;
         public bool HoldMeterFull => _holdRemaining >= HoldSeconds - 0.01f;
         public bool CanGrabNow => !HoldLimitEnabled || _holdRemaining >= MinHoldToGrab;
@@ -411,6 +456,7 @@ namespace FiftyFifty.Ball
             }
 
             _punchCooldownRemaining = PunchCooldown;
+            Swung?.Invoke();
 
             if (_carrying)
             {
@@ -449,6 +495,7 @@ namespace FiftyFifty.Ball
                 if (!StripSendsBall)
                 {
                     Ball.Release(Vector3.zero, Ball.PunchClips);
+                    Struck?.Invoke(Ball.Position);
                     _lastEvent = "STRIP (dropped at their feet)";
                     return;
                 }
@@ -465,6 +512,7 @@ namespace FiftyFifty.Ball
             Vector3 direction = (AimDirection + (Vector3.up * PunchLift)).normalized;
             Vector3 velocity = BodyVelocity + (direction * PunchPower);
 
+            Struck?.Invoke(Ball.Position);
             Ball.Release(velocity, Ball.PunchClips);
 
             _lastPunchSpeed = velocity.magnitude;

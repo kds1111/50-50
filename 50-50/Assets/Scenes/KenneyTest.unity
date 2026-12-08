@@ -303,12 +303,12 @@ MonoBehaviour:
   HeadingDamping: 4
   AirHeadingFollow: 35
   AirHeadingDamping: 2.5
-  OrbitSpeed: 140
-  PitchSpeed: 90
+  OrbitSpeed: 280
+  PitchSpeed: 180
   MinPitch: -15
   MaxPitch: 55
-  RecenterDelay: 1.2
-  RecenterSpeed: 2.5
+  RecenterDelay: 0.2
+  RecenterSpeed: 5
 --- !u!81 &66051337
 AudioListener:
   m_ObjectHideFlags: 0
@@ -427,57 +427,6 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!1 &127414109
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 127414111}
-  - component: {fileID: 127414110}
-  m_Layer: 0
-  m_Name: Sound Debug Overlay (temp)
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &127414110
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 127414109}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 55129435c84144486a3c4ecaa7455b53, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Audio.SoundDebugOverlay
-  ToggleKey: 95
-  Visible: 1
-  LineSeconds: 3
-  MaxLines: 14
-  ShowLoops: 1
-  LoopAudibleVolume: 0.01
-  FontSize: 16
---- !u!4 &127414111
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 127414109}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &174456166
 GameObject:
   m_ObjectHideFlags: 0
@@ -2450,7 +2399,9 @@ MonoBehaviour:
   KickoffEnabled: 1
   GoalPauseSeconds: 1.5
   CountdownSeconds: 2
-  TimerEnabled: 0
+  KickoffLean: 2
+  KickoffLeanSpeed: 4
+  TimerEnabled: 1
   MatchMinutes: 5
   RestartKey: 2
   MenuKey: 60
@@ -2561,7 +2512,7 @@ Transform:
   m_GameObject: {fileID: 923025170}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: -0, y: 0.4, z: 10}
+  m_LocalPosition: {x: 0, y: 0.4, z: 20.11}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3207,7 +3158,7 @@ Transform:
   m_GameObject: {fileID: 1249384133}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
-  m_LocalPosition: {x: 0, y: 0, z: -45.5}
+  m_LocalPosition: {x: -0, y: 0, z: -47.25}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4465,7 +4416,7 @@ Transform:
   m_GameObject: {fileID: 1836213697}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.4, z: -10}
+  m_LocalPosition: {x: 0, y: 0.4, z: -29.83}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -4494,6 +4445,8 @@ GameObject:
   - component: {fileID: 1858840225}
   - component: {fileID: 1858840226}
   - component: {fileID: 1858840227}
+  - component: {fileID: 1858840228}
+  - component: {fileID: 1858840229}
   m_Layer: 0
   m_Name: Board
   m_TagString: Untagged
@@ -4657,7 +4610,7 @@ Transform:
   m_GameObject: {fileID: 1858840212}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.4, z: -10}
+  m_LocalPosition: {x: 0, y: 0.4, z: -30.03}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4684,6 +4637,8 @@ MonoBehaviour:
   PunchButton: 10
   GrabKey: 19
   PunchKey: 20
+  DiveKey: 31
+  DiveChordWindow: 0.06
   OllieButton: 6
   OllieKey: 1
   PowerslideButton: 8
@@ -4769,7 +4724,7 @@ MonoBehaviour:
   ClearCarryForBallSize: 1
   CarryClearance: 0.1
   GrabEnabled: 1
-  CarryRadius: 1.6
+  CarryRadius: 5
   MaxClosingSpeed: 9
   AllowAirborneGrab: 1
   RegrabDelay: 0.35
@@ -4784,9 +4739,9 @@ MonoBehaviour:
   PunchPower: 14
   PunchLift: 0.18
   PunchConeDegrees: 90
-  PunchReach: 2
-  PunchReachUp: 1.2
-  PunchReachDown: 1.8
+  PunchReach: 4
+  PunchReachUp: 2.4
+  PunchReachDown: 3.2
   PunchCooldown: 0.4
   TwoBeatRelease: 0
   StripSendsBall: 1
@@ -4825,7 +4780,7 @@ MonoBehaviour:
   MaxTravelAngle: 45
   MinLockSpeed: 2
   EndMargin: 0.1
-  Friction: 1.5
+  Friction: 0.8
   StallSpeed: 1
   FallOffSideSpeed: 1.5
   PopOutSideSpeed: 2.5
@@ -5167,6 +5122,63 @@ MonoBehaviour:
   Output: {fileID: 24300052, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
   _held: 0
   _helmetRemaining: 0
+  _lastEvent: '-'
+--- !u!114 &1858840228
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1858840212}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3c178fd1fc3b43e6b07da5f73884c20, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Ball.PunchFeedback
+  UseSideColour: 1
+  Colour: {r: 0.3, g: 0.55, b: 1, a: 1}
+  ShowRing: 1
+  RingRadius: 0.75
+  RingWidth: 0.06
+  RingBrightness: 1.3
+  RingLift: 0.03
+  RingMaxDrop: 6
+  Material: {fileID: 2100000, guid: cade67d27ea7f4b61888ecbe35e94ae1, type: 2}
+  ShowBurst: 1
+  BurstCount: 10
+  BurstSpeed: 3
+  SwingClips:
+  - {fileID: 0}
+  - {fileID: 0}
+  SwingVolume: 0.8
+  Output: {fileID: 24300032, guid: bbe87f15f3634203b2066a8d15d54806, type: 2}
+--- !u!114 &1858840229
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1858840212}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b13a7f978d4e246deb33d6054fa54f44, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Board.BoardDive
+  DiveEnabled: 0
+  MaxHeight: 4
+  MaxDistance: 6
+  ChestHeight: 1
+  LookAheadSeconds: 1.5
+  AssistStrength: 0.8
+  StripReach: 1.2
+  StripSpeed: 8
+  StripLift: 0.2
+  RecoverySeconds: 0.2
+  RecoveryBrake: 6
+  CooldownSeconds: 2
+  _diving: 0
+  _recoveryRemaining: 0
+  _cooldownRemaining: 0
   _lastEvent: '-'
 --- !u!21 &1906011848
 Material:
@@ -5859,6 +5871,7 @@ GameObject:
   - component: {fileID: 1136888771576703132}
   - component: {fileID: 1136888771576703134}
   - component: {fileID: 1136888771576703133}
+  - component: {fileID: 1136888771576703135}
   m_Layer: 0
   m_Name: P1 Skate Boy
   m_TagString: Untagged
@@ -5953,6 +5966,8 @@ MonoBehaviour:
   TrickState: skate-grab
   GrindState: skate-stand
   KnockedDownState: fall
+  DiveState: jump
+  DiveRecoverState: crouch
   RideSpeed: 1.5
   BlendSeconds: 0.15
   FaceTravel: 1
@@ -5980,6 +5995,25 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1136888771576703135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 327877652654715430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cdc86e4154a8417cba820aa73a8d51f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Board.RiderSwing
+  Moves:
+  - Clip: {fileID: -2493277499941417448, guid: b332485a259c54fcaaf55b005fcc11bd, type: 3}
+    ArmsOnly: 0
+  - Clip: {fileID: 6419675311559632947, guid: b332485a259c54fcaaf55b005fcc11bd, type: 3}
+    ArmsOnly: 0
+  Pick: 0
+  BlendOutSeconds: 0.1
 --- !u!4 &1255023328016701026
 Transform:
   m_ObjectHideFlags: 0
@@ -6188,6 +6222,7 @@ GameObject:
   - component: {fileID: 2579845477703137965}
   - component: {fileID: 2920201073376682009}
   - component: {fileID: 2920201073376682008}
+  - component: {fileID: 2920201073376682010}
   m_Layer: 0
   m_Name: P2 Skate Girl
   m_TagString: Untagged
@@ -6215,6 +6250,8 @@ MonoBehaviour:
   TrickState: skate-grab
   GrindState: skate-stand
   KnockedDownState: fall
+  DiveState: jump
+  DiveRecoverState: crouch
   RideSpeed: 1.5
   BlendSeconds: 0.15
   FaceTravel: 1
@@ -6242,6 +6279,25 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &2920201073376682010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2920201073376682007}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cdc86e4154a8417cba820aa73a8d51f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Board.RiderSwing
+  Moves:
+  - Clip: {fileID: -2493277499941417448, guid: 2f5a317b974e74c16b0104df0efa4f80, type: 3}
+    ArmsOnly: 1
+  - Clip: {fileID: 6419675311559632947, guid: 2f5a317b974e74c16b0104df0efa4f80, type: 3}
+    ArmsOnly: 0
+  Pick: 0
+  BlendOutSeconds: 0.1
 --- !u!4 &2934579135532997567
 Transform:
   m_ObjectHideFlags: 0
@@ -6872,5 +6928,4 @@ SceneRoots:
   - {fileID: 447142216}
   - {fileID: 302891310}
   - {fileID: 1053549403}
-  - {fileID: 127414111}
   - {fileID: 173633071433746966}

@@ -160,6 +160,8 @@ namespace FiftyFifty.EditorTools
 
             PortalWiring.WireOpenScene();
             PowerUpWiring.WireOpenScene();
+            PunchFeedbackWiring.WireOpenScene();
+            DiveWiring.WireOpenScene();
             AddToBuildSettings();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -348,6 +350,7 @@ namespace FiftyFifty.EditorTools
                 Debug.LogWarning($"[50-50] Kenney: no animation clips found in {model}.fbx; the rider will not move.");
             }
 
+            PunchFeedbackWiring.AddSwingLayers(controller, Models + model + ".fbx");
             return controller;
         }
 
@@ -456,7 +459,6 @@ namespace FiftyFifty.EditorTools
                     root.GetComponentInChildren<Light>(true) != null ||
                     root.GetComponentInChildren<SplitScreenAudio>(true) != null ||
                     root.GetComponentInChildren<GameMusic>(true) != null ||
-                    root.GetComponentInChildren<SoundDebugOverlay>(true) != null ||
                     root.GetComponentInChildren<BoardDebugHud>(true) != null;
         }
 

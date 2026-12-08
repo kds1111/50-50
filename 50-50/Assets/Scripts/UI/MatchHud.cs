@@ -57,6 +57,10 @@ namespace FiftyFifty.UI
         [Tooltip("Size of the held-item line, bottom left of each player's half.")]
         public float ItemSize = 40f;
 
+        [Header("Ball cam")]
+        [Tooltip("Size of the BALL CAM label, top left of a player's half while their ball cam is on.")]
+        public float BallCamSize = 28f;
+
         [Header("Banners")]
         [Tooltip("The kickoff countdown and GO.")]
         public float BannerSize = 150f;
@@ -75,6 +79,8 @@ namespace FiftyFifty.UI
             public TextMeshProUGUI Event;
             public TextMeshProUGUI Banner;
             public TextMeshProUGUI Item;
+            public TextMeshProUGUI BallCam;
+            public FiftyFifty.CameraRig.BoardChaseCamera Camera;
             public PlayerItems Items;
         }
 
@@ -130,6 +136,10 @@ namespace FiftyFifty.UI
                 view.Item = GameUI.Text(item, "Text", _style, ItemSize, cream, TextAlignmentOptions.BottomLeft);
                 var board = _director.PlayerBoard(i);
                 view.Items = board != null ? board.GetComponent<PlayerItems>() : null;
+
+                RectTransform ballCam = GameUI.Pin(view.Region, "Ball Cam", new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero);
+                view.BallCam = GameUI.Text(ballCam, "Text", _style, BallCamSize, cream, TextAlignmentOptions.TopLeft);
+                view.Camera = _director.PlayerCamera(i);
 
                 RectTransform middle = GameUI.Pin(view.Region, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
                 view.Banner = GameUI.Text(middle, "Text", _style, BannerSize, cream, TextAlignmentOptions.Center);
@@ -213,6 +223,16 @@ namespace FiftyFifty.UI
                 itemRect.sizeDelta = new Vector2(ItemSize * 12f, ItemSize * 1.2f);
                 itemRect.anchoredPosition = Vector2.zero;
                 Set(view.Item, ItemLine(view.Items));
+
+                var ballCamPin = (RectTransform)view.BallCam.transform.parent;
+                ballCamPin.anchoredPosition = new Vector2(BankMargin, -BankMargin);
+                var ballCamRect = (RectTransform)view.BallCam.transform;
+                view.BallCam.fontSize = BallCamSize;
+                ballCamRect.anchorMin = ballCamRect.anchorMax = new Vector2(0f, 1f);
+                ballCamRect.pivot = new Vector2(0f, 1f);
+                ballCamRect.sizeDelta = new Vector2(BallCamSize * 8f, BallCamSize * 1.2f);
+                ballCamRect.anchoredPosition = Vector2.zero;
+                Set(view.BallCam, view.Camera != null && view.Camera.BallCamOn ? "BALL CAM" : "");
             }
         }
 

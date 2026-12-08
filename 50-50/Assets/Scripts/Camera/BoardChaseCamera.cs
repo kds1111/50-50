@@ -1,4 +1,5 @@
 using FiftyFifty.Audio;
+using FiftyFifty.Ball;
 using FiftyFifty.Board;
 using UnityEngine;
 
@@ -18,6 +19,16 @@ namespace FiftyFifty.CameraRig
     /// because that is exactly when the player is trying to read where they will land. The
     /// camera holds the heading it had at takeoff and follows the spin only a little way, so
     /// the rotation is still legible without the world turning underneath you.
+    ///
+    /// Walls: the camera never sits inside the map. It pulls in along its line to the rider,
+    /// instantly, to just in front of whatever is in the way, and rises as it comes in so it
+    /// looks down over the rider rather than into their back; once clear it eases back out.
+    /// Only the map blocks it: anything with a Rigidbody (boards, riders, the ball) and
+    /// trigger volumes are ignored.
+    ///
+    /// Ball cam (D-pad down / V, a toggle): the camera sits behind the rider on the line from
+    /// the ball through them and looks toward the ball. While this player carries the ball it
+    /// is the normal camera. The right stick and recenter work the same in both modes.
     /// </summary>
     public class BoardChaseCamera : MonoBehaviour
     {
@@ -64,6 +75,37 @@ namespace FiftyFifty.CameraRig
 
         public float RecenterSpeed = 2.5f;
 
+        [Header("Walls")]
+        [Tooltip("Keep the camera out of walls, ramps and rails by pulling in toward the rider.")]
+        public bool AvoidWalls = true;
+
+        [Tooltip("Layers that count as walls. Boards, riders and the ball never block, whatever this says.")]
+        public LayerMask WallLayers = ~0;
+
+        [Tooltip("How far the camera keeps from a wall, metres (the size of the camera's bubble).")]
+        public float WallPadding = 0.3f;
+
+        [Tooltip("Degrees the camera rises when pulled all the way in, so it looks down over the " +
+                 "rider instead of into their back. Rises in proportion to how far it pulled in.")]
+        [Range(0f, 80f)] public float CloseLift = 30f;
+
+        [Tooltip("How quickly the camera eases back out once the wall is gone. Pulling in is always instant.")]
+        public float WallReturnSpeed = 2f;
+
+        [Header("Ball cam (D-pad down / V)")]
+        [Tooltip("How quickly the view swings to keep the ball ahead.")]
+        public float BallCamHeadingDamping = 5f;
+
+        [Tooltip("Where the camera aims, from the rider (0) to the ball (1). In between keeps both in frame.")]
+        [Range(0f, 1f)] public float BallCamLookBlend = 0.5f;
+
+        [Tooltip("The aim never goes further above the rider than this, metres, so a high ball cannot " +
+                 "tip the rider out of the bottom of the frame.")]
+        public float BallCamMaxLookUp = 4f;
+
+        [Tooltip("The ball. Found in the scene if empty.")]
+        public BallController Ball;
+
 
         private float _orbitYaw;
         private float _orbitPitch;
@@ -71,6 +113,16 @@ namespace FiftyFifty.CameraRig
         private Quaternion _heading = Quaternion.identity;
         private float _anchorHeading;
         private bool _wasGrounded = true;
+        private Vector3 _follow;
+        private float _clearRatio = 1f;
+        private BallHandler _handler;
+        private readonly RaycastHit[] _hits = new RaycastHit[16];
+
+        /// <summary>Ball cam is switched on for this player (whether or not they carry the ball).</summary>
+        public bool BallCamOn => InputSource is PlayerBoardInput player && player.BallCamOn;
+
+        /// <summary>Ball cam is on and actually looking at the ball: not while this player carries it.</summary>
+        private bool BallCamLooking => BallCamOn && Ball != null && !(_handler != null && _handler.Carrying);
 
         private void Start()
         {
@@ -84,12 +136,24 @@ namespace FiftyFifty.CameraRig
                 Board = Target.GetComponent<BoardController>();
             }
 
+            if (Target != null)
+            {
+                _handler = Target.GetComponent<BallHandler>();
+            }
+
+            if (Ball == null)
+            {
+                Ball = FindFirstObjectByType<BallController>();
+            }
+
             _anchorHeading = BoardHeading();
 
             if (Target != null)
             {
                 _heading = FlatHeading();
             }
+
+            _follow = transform.position;
         }
 
         /// <summary>
@@ -108,9 +172,10 @@ namespace FiftyFifty.CameraRig
             _orbitPitch = 0f;
             _idleTime = 0f;
             _anchorHeading = BoardHeading();
-            _heading = FlatHeading();
-            transform.position = Target.position + (_heading * Offset);
-            transform.LookAt(Target.position + (Vector3.up * LookAtHeight));
+            _heading = BallCamLooking ? Quaternion.Euler(0f, YawToBall(), 0f) : FlatHeading();
+            _follow = Target.position + (_heading * Offset);
+            _clearRatio = 1f;
+            Place(_follow, 1f);
         }
 
         // Every chase camera is a player's ears as well as their eyes: game sound is heard from
@@ -154,8 +219,93 @@ namespace FiftyFifty.CameraRig
             Quaternion orbit = Quaternion.Euler(_orbitPitch, _orbitYaw, 0f);
             Vector3 wanted = Target.position + (_heading * orbit * Offset);
 
-            transform.position = Vector3.Lerp(transform.position, wanted, PositionDamping * dt);
-            transform.LookAt(Target.position + (Vector3.up * LookAtHeight));
+            // Followed as if there were no walls, then pushed out of them, so a wall never
+            // fights the damping and the camera comes back to the same place when it clears.
+            _follow = Vector3.Lerp(_follow, wanted, PositionDamping * dt);
+            Place(_follow, dt);
+        }
+
+        private Vector3 Pivot => Target.position + (Vector3.up * LookAtHeight);
+
+        /// <summary>
+        /// Put the camera at the followed spot, pulled in front of any wall between it and the
+        /// rider (instantly), lifted as it comes in, and eased back out once clear. Then aim.
+        /// </summary>
+        private void Place(Vector3 follow, float dt)
+        {
+            Vector3 pivot = Pivot;
+            Vector3 toCamera = follow - pivot;
+            float distance = toCamera.magnitude;
+
+            if (!AvoidWalls || distance < 0.01f)
+            {
+                transform.position = follow;
+                Aim(pivot);
+                return;
+            }
+
+            Vector3 direction = toCamera / distance;
+            float ratio = Clearance(pivot, direction, distance) / distance;
+
+            // In at once, out gently.
+            _clearRatio = ratio < _clearRatio ? ratio : Mathf.MoveTowards(_clearRatio, ratio, WallReturnSpeed * dt);
+
+            // Rise in proportion to how far in it has come, around the camera's own sideways axis.
+            Vector3 side = Vector3.Cross(Vector3.up, direction);
+            if (side.sqrMagnitude > 0.0001f && CloseLift > 0f)
+            {
+                direction = Quaternion.AngleAxis(-CloseLift * (1f - _clearRatio), side.normalized) * direction;
+            }
+
+            // The lifted line can meet something the straight one did not; never sit inside it.
+            float reach = Mathf.Min(distance * _clearRatio, Clearance(pivot, direction, distance));
+            transform.position = pivot + (direction * reach);
+            Aim(pivot);
+        }
+
+        /// <summary>How far the camera can go from the pivot along a direction before a wall, up to the full distance.</summary>
+        private float Clearance(Vector3 pivot, Vector3 direction, float distance)
+        {
+            int count = Physics.SphereCastNonAlloc(pivot, WallPadding, direction, _hits, distance, WallLayers, QueryTriggerInteraction.Ignore);
+            float nearest = distance;
+
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = _hits[i];
+
+                // Moving bodies (boards, riders, the ball) are not walls. A hit at distance 0
+                // means the pivot itself starts inside something; ignore that too, or the
+                // camera would collapse onto the rider.
+                if (hit.collider.attachedRigidbody != null || hit.distance <= 0f)
+                {
+                    continue;
+                }
+
+                nearest = Mathf.Min(nearest, hit.distance);
+            }
+
+            return Mathf.Max(0.05f, nearest);
+        }
+
+        private void Aim(Vector3 pivot)
+        {
+            Vector3 look = pivot;
+
+            if (BallCamLooking)
+            {
+                look = Vector3.Lerp(pivot, Ball.Position, BallCamLookBlend);
+                look.y = Mathf.Min(look.y, pivot.y + BallCamMaxLookUp);
+            }
+
+            transform.LookAt(look);
+        }
+
+        /// <summary>The flat direction from the rider to the ball, in degrees.</summary>
+        private float YawToBall()
+        {
+            Vector3 to = Ball.Position - Target.position;
+            to.y = 0f;
+            return to.sqrMagnitude > 0.01f ? Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg : BoardHeading();
         }
 
         /// <summary>
@@ -175,6 +325,16 @@ namespace FiftyFifty.CameraRig
         {
             bool grounded = Board == null || Board.Grounded;
             float boardHeading = BoardHeading();
+
+            if (BallCamLooking)
+            {
+                // Ball cam: keep the ball ahead, on the ground and in the air alike. Leaving
+                // ball cam mid-air picks up from here as if this were the take-off heading.
+                _heading = Quaternion.Slerp(_heading, Quaternion.Euler(0f, YawToBall(), 0f), Mathf.Clamp01(BallCamHeadingDamping * dt));
+                _anchorHeading = _heading.eulerAngles.y;
+                _wasGrounded = grounded;
+                return;
+            }
 
             if (grounded)
             {

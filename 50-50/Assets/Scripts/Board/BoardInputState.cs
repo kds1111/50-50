@@ -54,6 +54,16 @@ namespace FiftyFifty.Board
         /// throttle and the camera mean, so it is simulation and has to replay identically.
         /// </summary>
         public bool HeadingFlipPressed;
+
+        /// <summary>True on the tick the player asks to dive (LB+RB together, by default).</summary>
+        public bool DivePressed;
+
+        /// <summary>
+        /// The left stick as a whole, x right and y up, after the deadzone. Steer is only its x;
+        /// the dive's nudge needs both axes.
+        /// </summary>
+        public float StickX;
+        public float StickY;
     }
 
     /// <summary>

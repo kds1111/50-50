@@ -333,6 +333,7 @@ namespace FiftyFifty.Items
             if (_handler != null)
             {
                 _handler.PunchSuppressed = false;
+                _handler.AnnounceSwing();
             }
 
             Vector3 position = _board.Body.position;

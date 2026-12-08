@@ -16,6 +16,8 @@ namespace FiftyFifty.Board
     ///   A + B/X/Y     — named trick by chord; Space + J/K/L on the keyboard (#6)
     ///   RB / E        — grab the ball; tap to take it, tap again to let go (see GrabIsToggle)
     ///   LB / F        — punch: the shot, and what strips a carrier (#7)
+    ///   LB + RB / Q   — dive, when DiveChord is on (BoardDive turns it on)
+    ///   D-pad down / V — ball cam on or off (camera only, never reaches the board)
     ///   L3 / Shift    — powerslide, held, with the left stick for direction (#18)
     ///   R3 / C        — swap which end leads (#19)
     ///
@@ -50,6 +52,20 @@ namespace FiftyFifty.Board
         [Tooltip("Keyboard equivalent of the punch button.")]
         public Key PunchKey = Key.F;
 
+        [Tooltip("Keyboard dive key. On a pad the dive is the grab and punch buttons together.")]
+        public Key DiveKey = Key.Q;
+
+        [Tooltip("Seconds to wait, after the grab or punch button goes down, for the other one " +
+                 "to make a dive. Nobody presses two buttons on the same frame. A lone press " +
+                 "still punches or grabs, this much later. Only while the dive is on.")]
+        [Range(0f, 0.2f)] public float DiveChordWindow = 0.06f;
+
+        /// <summary>
+        /// Whether grab + punch together means dive. Set by BoardDive from its Dive Enabled box;
+        /// off, punch and grab fire the instant they are pressed, as before the dive existed.
+        /// </summary>
+        [System.NonSerialized] public bool DiveChord;
+
         [Header("Bindings — movement")]
         [Tooltip("Gamepad button that ollies. Also the default trick modifier — see TrickModifier.")]
         public GamepadButton OllieButton = GamepadButton.South;
@@ -72,6 +88,19 @@ namespace FiftyFifty.Board
 
         [Tooltip("Keyboard equivalent of the heading flip.")]
         public Key HeadingFlipKey = Key.C;
+
+        [Header("Bindings — camera")]
+        [Tooltip("Turns ball cam on and off: the camera looks at the ball instead of down the road.")]
+        public GamepadButton BallCamButton = GamepadButton.DpadDown;
+
+        [Tooltip("Keyboard equivalent of the ball cam button.")]
+        public Key BallCamKey = Key.V;
+
+        /// <summary>
+        /// Ball cam, toggled by its button. Camera state, not simulation: the board never reads
+        /// it, so it stays out of BoardInputState. Starts off; kept through kickoffs.
+        /// </summary>
+        public bool BallCamOn { get; private set; }
 
         [Header("Tricks (#6 — bindings still open)")]
         [Tooltip("Held (or just pressed) alongside a trick button. Defaults to A, the same button " +
@@ -129,6 +158,16 @@ namespace FiftyFifty.Board
         private float _modifierHeldUntil;
         private bool _grabToggled;
         private bool _headingFlipLatched;
+        private bool _diveLatched;
+
+        // The dive chord: a punch or grab press waits here for up to DiveChordWindow.
+        private bool _punchPending;
+        private bool _grabPending;
+        private float _pendingUntil;
+
+        // After a dive, a held grab (GrabIsToggle off) is ignored until the button comes up,
+        // or the dive would also start carrying.
+        private bool _grabHeldIgnored;
 
         private void Update()
         {
@@ -141,24 +180,26 @@ namespace FiftyFifty.Board
                 _popLatched = true;
             }
 
-            if (pad != null && pad[PunchButton].wasPressedThisFrame)
-            {
-                _punchLatched = true;
-            }
-
-            if (keys != null && keys[PunchKey].wasPressedThisFrame)
-            {
-                _punchLatched = true;
-            }
+            bool punchDown = (pad != null && pad[PunchButton].wasPressedThisFrame)
+                             || (keys != null && keys[PunchKey].wasPressedThisFrame);
 
             PollTrickChord(pad, keys);
 
             bool grabDown = (pad != null && pad[GrabButton].wasPressedThisFrame)
                             || (keys != null && keys[GrabKey].wasPressedThisFrame);
 
-            if (grabDown)
+            if (keys != null && keys[DiveKey].wasPressedThisFrame && DiveChord)
             {
-                _grabToggled = !_grabToggled;
+                _diveLatched = true;
+            }
+
+            PollDiveChord(punchDown, grabDown);
+
+            bool grabUp = !((pad != null && pad[GrabButton].isPressed) || (keys != null && keys[GrabKey].isPressed));
+
+            if (grabUp)
+            {
+                _grabHeldIgnored = false;
             }
 
             if ((pad != null && pad[HeadingFlipButton].wasPressedThisFrame)
@@ -167,7 +208,59 @@ namespace FiftyFifty.Board
                 _headingFlipLatched = true;
             }
 
+            if ((pad != null && pad[BallCamButton].wasPressedThisFrame)
+                || (keys != null && keys[BallCamKey].wasPressedThisFrame))
+            {
+                BallCamOn = !BallCamOn;
+            }
+
             _debugPopLatched = _popLatched;
+        }
+
+        /// <summary>
+        /// Grab and punch together make a dive. With the dive off, each fires on the frame it is
+        /// pressed. With it on, a press waits up to <see cref="DiveChordWindow"/> for the other:
+        /// both arrive and it is a dive with neither a punch nor a grab; the wait runs out and
+        /// the lone press fires as normal. Wall clock on purpose, like the trick chord below:
+        /// this is input gathering, and only the resulting one-shots reach the simulation.
+        /// </summary>
+        private void PollDiveChord(bool punchDown, bool grabDown)
+        {
+            if (!DiveChord)
+            {
+                _punchPending = false;
+                _grabPending = false;
+
+                if (punchDown) _punchLatched = true;
+                if (grabDown) _grabToggled = !_grabToggled;
+                return;
+            }
+
+            bool otherWaiting = (punchDown && _grabPending) || (grabDown && _punchPending) || (punchDown && grabDown);
+
+            if (otherWaiting)
+            {
+                _punchPending = false;
+                _grabPending = false;
+                _diveLatched = true;
+                _grabHeldIgnored = true;
+                return;
+            }
+
+            if (punchDown || grabDown)
+            {
+                _punchPending |= punchDown;
+                _grabPending |= grabDown;
+                _pendingUntil = Time.unscaledTime + DiveChordWindow;
+            }
+
+            if ((_punchPending || _grabPending) && Time.unscaledTime > _pendingUntil)
+            {
+                if (_punchPending) _punchLatched = true;
+                if (_grabPending) _grabToggled = !_grabToggled;
+                _punchPending = false;
+                _grabPending = false;
+            }
         }
 
         /// <summary>
@@ -251,8 +344,9 @@ namespace FiftyFifty.Board
 
             bool grabHeld = GrabIsToggle
                 ? _grabToggled
-                : (pad != null && pad[GrabButton].isPressed)
-                  || (keys != null && keys[GrabKey].isPressed);
+                : !_grabPending && !_grabHeldIgnored
+                  && ((pad != null && pad[GrabButton].isPressed)
+                      || (keys != null && keys[GrabKey].isPressed));
 
             bool powerslideHeld = (pad != null && pad[PowerslideButton].isPressed)
                                   || (keys != null && keys[PowerslideKey].isPressed);
@@ -272,12 +366,16 @@ namespace FiftyFifty.Board
                 PowerslideHeld = powerslideHeld,
                 TrickSlot = _trickSlotLatched,
                 HeadingFlipPressed = _headingFlipLatched,
+                DivePressed = _diveLatched,
+                StickX = left.x,
+                StickY = left.y,
             };
 
             _popLatched = false;
             _punchLatched = false;
             _trickSlotLatched = 0;
             _headingFlipLatched = false;
+            _diveLatched = false;
 
             return state;
         }

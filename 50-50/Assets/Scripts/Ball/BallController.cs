@@ -282,6 +282,17 @@ namespace FiftyFifty.Ball
             Play(clips != null && clips.Length > 0 ? clips : ReleaseClips);
         }
 
+        /// <summary>Add speed to a loose ball (the kickoff roll). Does nothing while it is carried.</summary>
+        public void Push(Vector3 velocity)
+        {
+            if (_carried)
+            {
+                return;
+            }
+
+            _rb.linearVelocity += velocity;
+        }
+
         public void ResetTo(Vector3 position)
         {
             if (_carried)

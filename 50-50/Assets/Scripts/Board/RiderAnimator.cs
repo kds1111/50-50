@@ -39,6 +39,12 @@ namespace FiftyFifty.Board
         [Tooltip("Knocked down after a bail.")]
         public string KnockedDownState = "fall";
 
+        [Tooltip("In the air from a dive (BoardDive).")]
+        public string DiveState = "jump";
+
+        [Tooltip("Landed from a dive, waiting to move again.")]
+        public string DiveRecoverState = "crouch";
+
         [Tooltip("Speed, m/s, above which a board on the ground counts as riding rather than standing.")]
         public float RideSpeed = 1.5f;
 
@@ -61,6 +67,7 @@ namespace FiftyFifty.Board
         private BoardController _board;
         private BoardGrindController _grind;
         private BoardTrickController _tricks;
+        private BoardDive _dive;
         private string _playing;
         private float _yaw;
 
@@ -71,6 +78,7 @@ namespace FiftyFifty.Board
             _board = GetComponentInParent<BoardController>();
             _grind = GetComponentInParent<BoardGrindController>();
             _tricks = GetComponentInParent<BoardTrickController>();
+            _dive = GetComponentInParent<BoardDive>();
         }
 
         private void OnEnable() => _playing = null;
@@ -103,6 +111,14 @@ namespace FiftyFifty.Board
             if (_tricks != null && _tricks.KnockedDown)
             {
                 wanted = KnockedDownState;
+            }
+            else if (_dive != null && _dive.Diving)
+            {
+                wanted = DiveState;
+            }
+            else if (_dive != null && _dive.Recovering)
+            {
+                wanted = DiveRecoverState;
             }
             else if (_grind != null && _grind.Grinding)
             {
