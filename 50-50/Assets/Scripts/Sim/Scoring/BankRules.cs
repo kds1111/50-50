@@ -51,6 +51,12 @@ namespace FiftyFifty.Scoring
         /// <summary>Fraction of the bank's gain kept on a bail. 0 is #8's total wipe.</summary>
         public float BailKeeps;
 
+        /// <summary>
+        /// Combo bonus per extra piece: a combo of n pieces (tricks and grinds strung together
+        /// without touching the ground) pays its total times 1 + ComboStep × (n − 1).
+        /// </summary>
+        public float ComboStep = 0.25f;
+
         /// <summary>Fraction of the bank's gain kept on conceding. 0 is #8's total wipe.</summary>
         public float ConcedeKeeps;
 
@@ -71,6 +77,8 @@ namespace FiftyFifty.Scoring
 
         /// <summary>Too short to count. Pays nothing, and falling off one is not a bail.</summary>
         public bool IsGraze(float secondsOnRail) => secondsOnRail <= GrindMinSeconds;
+
+        public float ComboMultiplier(int pieces) => pieces <= 1 ? 1f : 1f + (Math.Max(0f, ComboStep) * (pieces - 1));
 
         /// <summary>
         /// A grind's pay before repetition: the clock starts at the minimum, runs at the grind's

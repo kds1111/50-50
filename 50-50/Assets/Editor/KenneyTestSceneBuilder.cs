@@ -162,6 +162,8 @@ namespace FiftyFifty.EditorTools
             PowerUpWiring.WireOpenScene();
             PunchFeedbackWiring.WireOpenScene();
             DiveWiring.WireOpenScene();
+            DiveWiring.WireAssist();
+            QuarterPipeWiring.AddHelpers();
             AddToBuildSettings();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);

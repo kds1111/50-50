@@ -18,6 +18,7 @@ namespace FiftyFifty.Board
     ///   LB / F        — punch: the shot, and what strips a carrier (#7)
     ///   LB + RB / Q   — dive, when DiveChord is on (BoardDive turns it on)
     ///   D-pad down / V — ball cam on or off (camera only, never reaches the board)
+    ///   D-pad up / T  — Assist on or off (BoardAssist: steers you clear of what you ran into)
     ///   L3 / Shift    — powerslide, held, with the left stick for direction (#18)
     ///   R3 / C        — swap which end leads (#19)
     ///
@@ -102,6 +103,19 @@ namespace FiftyFifty.Board
         /// </summary>
         public bool BallCamOn { get; private set; }
 
+        [Header("Bindings — assist")]
+        [Tooltip("Turns Assist (training wheels) on and off for this player.")]
+        public GamepadButton AssistButton = GamepadButton.DpadUp;
+
+        [Tooltip("Keyboard equivalent of the Assist button.")]
+        public Key AssistKey = Key.T;
+
+        /// <summary>Assist, toggled by its button. Starts on. Read by BoardAssist.</summary>
+        public bool AssistOn { get; private set; } = true;
+
+        /// <summary>Unscaled time Assist was last toggled, for the HUD's brief ASSIST ON / OFF. Negative: never.</summary>
+        public float AssistToggledAt { get; private set; } = -100f;
+
         [Header("Tricks (#6 — bindings still open)")]
         [Tooltip("Held (or just pressed) alongside a trick button. Defaults to A, the same button " +
                  "as OllieButton — keep the two matched if you rebind either.\n\n" +
@@ -110,6 +124,11 @@ namespace FiftyFifty.Board
                  "Pressing them together on the ground gives ollie-and-flip as one motion, " +
                  "which is what a kickflip physically is. Both readings work with one binding.")]
         public GamepadButton TrickModifier = GamepadButton.South;
+
+        [Tooltip("Off (default since 2026-12-08): B, X or Y alone does a trick; press A to ollie, " +
+                 "then the trick button, in succession. Tricks only start in the air. On: the old " +
+                 "chord, A held (or just pressed) together with the trick button.")]
+        public bool TricksNeedModifier;
 
         [Tooltip("Trick buttons, in table order. Slot 1 is the first entry on BoardTrickController.")]
         public GamepadButton[] TrickButtons =
@@ -214,6 +233,13 @@ namespace FiftyFifty.Board
                 BallCamOn = !BallCamOn;
             }
 
+            if ((pad != null && pad[AssistButton].wasPressedThisFrame)
+                || (keys != null && keys[AssistKey].wasPressedThisFrame))
+            {
+                AssistOn = !AssistOn;
+                AssistToggledAt = Time.unscaledTime;
+            }
+
             _debugPopLatched = _popLatched;
         }
 
@@ -289,7 +315,7 @@ namespace FiftyFifty.Board
                 _modifierHeldUntil = Time.unscaledTime + ChordGraceSeconds;
             }
 
-            bool windowOpen = modifierHeld || Time.unscaledTime <= _modifierHeldUntil;
+            bool windowOpen = !TricksNeedModifier || modifierHeld || Time.unscaledTime <= _modifierHeldUntil;
 
             if (!windowOpen)
             {

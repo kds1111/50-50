@@ -144,9 +144,81 @@ namespace FiftyFifty.Scoring
             return Math.Min(_rules.Cap - Value, wanted);
         }
 
+        /// <summary>Pieces held in the combo now building; 0 when none is.</summary>
+        public int ComboPieces { get; private set; }
+
+        /// <summary>What the held pieces add up to, before the combo multiplier.</summary>
+        public float ComboTotal { get; private set; }
+
+        /// <summary>
+        /// A trick landed into a combo: priced (repetition counted) but held, not added, until
+        /// the combo is paid. Same price CreditTrick would give it.
+        /// </summary>
+        public BankCredit HoldTrick(TrickLanding landing)
+        {
+            if (landing.Trick == null)
+            {
+                return default;
+            }
+
+            float raw = landing.Trick.BankValue + _rules.SpinBonus(landing.SpinHalfTurns);
+            return Hold(landing.Trick.Name, landing.SpinHalfTurns, raw);
+        }
+
+        /// <summary>A grind left cleanly, into a combo. A graze holds nothing.</summary>
+        public BankCredit HoldGrind(string grindName, float secondsOnRail, float ratePerSecond)
+        {
+            if (grindName == null || _rules.IsGraze(secondsOnRail))
+            {
+                return default;
+            }
+
+            return Hold(grindName, 0, _rules.GrindPay(secondsOnRail, ratePerSecond));
+        }
+
+        /// <summary>
+        /// Pay the combo into the bank: its total, times the combo multiplier when asked for
+        /// (a clean landing) or plain (a messy rail exit). Returns what was added. The cap holds.
+        /// </summary>
+        public float PayCombo(bool withMultiplier)
+        {
+            if (ComboPieces == 0)
+            {
+                return 0f;
+            }
+
+            float add = ComboTotal * (withMultiplier ? _rules.ComboMultiplier(ComboPieces) : 1f);
+            float before = Value;
+
+            if (Value < _rules.Cap)
+            {
+                Value = Math.Min(_rules.Cap, Value + add);
+            }
+
+            ComboPieces = 0;
+            ComboTotal = 0f;
+            return Value - before;
+        }
+
+        private BankCredit Hold(string name, int spinHalfTurns, float raw)
+        {
+            int repeat = TimesCredited(name);
+            _repeats[name] = repeat + 1;
+
+            float fraction = _rules.RepeatFraction(repeat);
+            float worth = raw * fraction;
+
+            ComboPieces++;
+            ComboTotal += worth;
+            return new BankCredit(name, spinHalfTurns, raw, fraction, repeat, worth);
+        }
+
         /// <summary>A goal. Returns what it pays — the bank as it stands — and resets.</summary>
         public float Cement()
         {
+            // A goal in the middle of a combo lands it.
+            PayCombo(withMultiplier: true);
+
             float payout = Value;
             Reset();
             return payout;
@@ -167,6 +239,8 @@ namespace FiftyFifty.Scoring
             float gain = Math.Max(0f, before - _rules.StartValue);
 
             _repeats.Clear();
+            ComboPieces = 0;
+            ComboTotal = 0f;
             Value = _rules.StartValue + (gain * keep);
             return before - Value;
         }
@@ -174,6 +248,8 @@ namespace FiftyFifty.Scoring
         /// <summary>Back to an empty bank. A match reset will want this (#22).</summary>
         public void Reset()
         {
+            ComboPieces = 0;
+            ComboTotal = 0f;
             _repeats.Clear();
             Value = _rules.StartValue;
         }

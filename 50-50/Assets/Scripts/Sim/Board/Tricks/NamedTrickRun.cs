@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace FiftyFifty.Board.Tricks
 {
@@ -48,6 +49,19 @@ namespace FiftyFifty.Board.Tricks
         public TrickDefinition Trick { get; private set; }
         public float Elapsed { get; private set; }
 
+        private readonly List<TrickDefinition> _done = new();
+        private readonly List<TrickDefinition> _lastLanded = new();
+
+        /// <summary>
+        /// Every trick of the air that just landed cleanly, in the order done. Filled by Land();
+        /// empty after a bail or an air with no trick. Several tricks per air were allowed on
+        /// 2026-12-08, replacing #6 rule 3's one.
+        /// </summary>
+        public IReadOnlyList<TrickDefinition> LastLanded => _lastLanded;
+
+        /// <summary>Seconds left of the running trick; 0 when none runs.</summary>
+        public float Remaining => State == TrickRunState.Running && Trick != null ? Math.Max(0f, Trick.Seconds - Elapsed) : 0f;
+
         /// <summary>True only while the trick is actually turning. This is the ball's tag.</summary>
         public bool InTrick => State == TrickRunState.Running;
 
@@ -74,9 +88,16 @@ namespace FiftyFifty.Board.Tricks
         /// </summary>
         public bool TryCommit(TrickDefinition trick)
         {
-            if (trick == null || Committed)
+            // Never while one runs: no cancelling the trick you are in (#6 rule 5). Once it has
+            // finished, the next may start: it goes on the list that lands together.
+            if (trick == null || State == TrickRunState.Running)
             {
                 return false;
+            }
+
+            if (State == TrickRunState.Finished && Trick != null)
+            {
+                _done.Add(Trick);
             }
 
             Trick = trick;
@@ -105,6 +126,14 @@ namespace FiftyFifty.Board.Tricks
         /// </summary>
         public TrickLandingOutcome Land()
         {
+            _lastLanded.Clear();
+
+            if (State == TrickRunState.Finished)
+            {
+                _lastLanded.AddRange(_done);
+                _lastLanded.Add(Trick);
+            }
+
             TrickLandingOutcome outcome = State switch
             {
                 TrickRunState.Idle => TrickLandingOutcome.NoTrick,
@@ -122,6 +151,7 @@ namespace FiftyFifty.Board.Tricks
             State = TrickRunState.Idle;
             Trick = null;
             Elapsed = 0f;
+            _done.Clear();
         }
     }
 }

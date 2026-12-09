@@ -394,12 +394,6 @@ namespace FiftyFifty.Board.Grinds
                 ? Vector3.zero
                 : Vector3.Cross(Vector3.up, _line.Dir) * (_approachSide * FallOffSideSpeed);
 
-            // Off a coping, cleanly: tip back in to the ramp rather than falling onto it flat.
-            if (clean && _rail != null && _rail.TryGetComponent(out RampCoping coping))
-            {
-                board.RequestRampHold(coping.FaceUp);
-            }
-
             Release(side);
 
             string result = outcome switch
@@ -408,6 +402,13 @@ namespace FiftyFifty.Board.Grinds
                 GrindOutcome.Fall => Tricks != null && Tricks.Bail() ? "FELL — bail" : "fell (bail off)",
                 _ => exit == GrindExit.Interrupted ? "interrupted" : "graze",
             };
+
+            // A messy exit that is not a fall (a graze, or interrupted) ends any combo, paid
+            // without its bonus (decided 2026-12-08). A fall bailed above and lost it.
+            if (outcome != GrindOutcome.Credit && outcome != GrindOutcome.Fall && Bank != null && Bank.isActiveAndEnabled)
+            {
+                Bank.PayCombo(withMultiplier: false);
+            }
 
             _lastExit = $"{name}  {seconds:0.00}s  {ExitWord(exit)}  {result}";
             return exit == GrindExit.Popped;

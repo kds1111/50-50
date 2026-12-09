@@ -308,7 +308,18 @@ MonoBehaviour:
   MinPitch: -15
   MaxPitch: 55
   RecenterDelay: 0.2
-  RecenterSpeed: 5
+  RecenterSpeed: 7
+  AvoidWalls: 1
+  WallLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  WallPadding: 0.3
+  CloseLift: 30
+  WallReturnSpeed: 2
+  BallCamHeadingDamping: 5
+  BallCamLookBlend: 0.5
+  BallCamMaxLookUp: 4
+  Ball: {fileID: 0}
 --- !u!81 &66051337
 AudioListener:
   m_ObjectHideFlags: 0
@@ -2470,6 +2481,16 @@ MonoBehaviour:
   BankEventSeconds: 3
   BankMargin: 36
   ItemSize: 40
+  ComboSize: 34
+  ComboShowSeconds: 1.5
+  ComboPulse: 0.06
+  ComboPulseSpeed: 1.5
+  ComboShake: 0.04
+  ComboShakeSpeed: 14
+  ComboMargin: 120
+  BallCamSize: 28
+  AssistSize: 22
+  AssistShowSeconds: 2
   BannerSize: 190
   ResultSize: 110
   HintSize: 36
@@ -4447,6 +4468,7 @@ GameObject:
   - component: {fileID: 1858840227}
   - component: {fileID: 1858840228}
   - component: {fileID: 1858840229}
+  - component: {fileID: 1858840230}
   m_Layer: 0
   m_Name: Board
   m_TagString: Untagged
@@ -4486,6 +4508,8 @@ MonoBehaviour:
   SpinTolerance: 0.2
   BailEnabled: 1
   InputBufferSeconds: 0.25
+  MultipleTricksPerAir: 1
+  ChainWindowSeconds: 0.15
   KnockdownSeconds: 1.1
   RespawnAfterKnockdown: 1
   SearchRadii:
@@ -4556,7 +4580,7 @@ MonoBehaviour:
   SlideLandingScrub: 0.18
   SlideMinSpeed: 2
   PowerslideEnabled: 1
-  PowerslideGrip: 0
+  PowerslideGrip: 0.032
   PowerslideTurnMultiplier: 1.7
   PowerslideMinSpeed: 3
   PowerslideBlocksThrottle: 1
@@ -4573,7 +4597,11 @@ MonoBehaviour:
   HoldRampMaxSeconds: 3
   StraightenVertAir: 1
   StraightenMinAngle: 60
-  PopVelocity: 6
+  VertReturn: 1
+  VertReturnMinAngle: 20
+  VertLandDownhill: 0
+  VertLandTurnSpeed: 360
+  PopVelocity: 6.5
   PopCooldown: 0.12
   PopGroundIgnoreTime: 0.12
   AirYawRate: 320
@@ -4645,7 +4673,12 @@ MonoBehaviour:
   PowerslideKey: 51
   HeadingFlipButton: 9
   HeadingFlipKey: 17
+  BallCamButton: 1
+  BallCamKey: 36
+  AssistButton: 0
+  AssistKey: 34
   TrickModifier: 6
+  TricksNeedModifier: 0
   TrickButtons: 050000000700000004000000
   TrickModifierKey: 1
   TrickKeys: 18000000190000001a000000
@@ -4684,6 +4717,8 @@ MonoBehaviour:
   - 0.1
   GrindMinSeconds: 0.2
   GrindCapPerGrind: 0.2
+  CombosEnabled: 1
+  ComboStep: 0.25
   BailKeeps: 0
   ConcedeKeeps: 0
   _bank: 1
@@ -5180,6 +5215,40 @@ MonoBehaviour:
   _recoveryRemaining: 0
   _cooldownRemaining: 0
   _lastEvent: '-'
+--- !u!114 &1858840230
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1858840212}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74301f862aef84194980866d92d6e27d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Board.BoardAssist
+  StuckThrottle: 0.3
+  StuckSteer: 0.3
+  StuckSpeed: 1.5
+  StuckSeconds: 0.3
+  HeadOnMinSpeed: 3
+  HeadOnAngle: 40
+  ProbeDistance: 1.5
+  WallSteepness: 60
+  IgnoreQuarterPipes: 1
+  ClearDistance: 4
+  SearchStep: 15
+  TurnSeconds: 0.3
+  Cooldown: 0.6
+  ProbeHeight: 0.5
+  ProbeRadius: 0.3
+  _lastEvent: '-'
+  _assistOn: 0
+  _canAssist: 0
+  _tryingToMove: 0
+  _wallAhead: 0
+  _groundSpeed: 0
+  _stuckFor: 0
 --- !u!21 &1906011848
 Material:
   serializedVersion: 8

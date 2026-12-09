@@ -190,7 +190,7 @@ namespace FiftyFifty.Ball
         private bool FloorUnder(BallController ball, out float y)
         {
             Vector3 from = ball.Position;
-            RaycastHit[] hits = Physics.RaycastAll(from, Vector3.down, RingMaxDrop + ball.Radius, ~0, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = Physics.RaycastAll(from, Vector3.down, RingMaxDrop + ball.Radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             y = 0f;
             float best = float.MaxValue;
 

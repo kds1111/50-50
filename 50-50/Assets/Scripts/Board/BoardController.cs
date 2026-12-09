@@ -209,7 +209,7 @@ namespace FiftyFifty.Board
 
         [Tooltip("Leaving a steep ramp into the air, keep the ramp's angle until landing instead of " +
                  "levelling off, so the board drops back onto the face lined up with it. Spins turn " +
-                 "the board flat against the face. Also tips the board back in after a coping grind.")]
+                 "the board flat against the face.")]
         public bool HoldRampAngleInAir = true;
 
         [Tooltip("Steepness, degrees, the board must be leaving from for it to keep the ramp's angle " +
@@ -233,6 +233,25 @@ namespace FiftyFifty.Board
         [Tooltip("Steepness, degrees, the board must be leaving from for its air to be straightened. " +
                  "Below it, ramps launch you forward as usual — a kicker should.")]
         public float StraightenMinAngle = 60f;
+
+        [Header("Quarter pipe return")]
+        [Tooltip("Off a quarter pipe (any piece with a QuarterPipe marker), going up, the board " +
+                 "never carries over the top: all speed toward the wall is removed for the whole " +
+                 "air, so it always comes back down onto the face. Off: the older behaviour " +
+                 "(Straighten Vert Air and Straighten Min Angle above).")]
+        public bool VertReturn = true;
+
+        [Tooltip("Steepness, degrees, of the quarter pipe where the board leaves it for Vert Return " +
+                 "to apply. Low, so a diagonal take-off low on the curve still comes back.")]
+        public float VertReturnMinAngle = 20f;
+
+        [Tooltip("In the air off a quarter pipe, turn the board (nose or tail, whichever is nearer) " +
+                 "to point straight down the face, so it lands rolling away from the wall. Off: " +
+                 "the board keeps whatever way the player pointed it.")]
+        public bool VertLandDownhill = true;
+
+        [Tooltip("How fast that turn is, degrees per second.")]
+        public float VertLandTurnSpeed = 360f;
 
         [Header("Ollie")]
         [Tooltip("Upward speed added by an ollie, in m/s.")]
@@ -331,6 +350,12 @@ namespace FiftyFifty.Board
 
         public bool Grounded => _grounded;
         public float Speed => _speed;
+
+        /// <summary>What the wheels last touched (kept through the air). Null before the first touch.</summary>
+        public Collider GroundCollider => _groundCollider;
+
+        /// <summary>The wheels are on a quarter pipe or bowl piece (one with a QuarterPipe marker).</summary>
+        public bool OnQuarterPipe => _grounded && _groundCollider != null && _groundCollider.GetComponentInParent<QuarterPipe>() != null;
         public float TimeInAir => _timeInAir;
         public float Heading => _heading;
 
@@ -503,8 +528,9 @@ namespace FiftyFifty.Board
         private Vector3 _holdUp = Vector3.up;
         private float _holdTakeoffY;
         private float _holdSeconds;
-        private bool _hasPendingHold;
-        private Vector3 _pendingHoldUp = Vector3.up;
+        private Collider _groundCollider;
+        private bool _vertReturning;
+        private Vector3 _vertOver;
         private float _popTimer;
         private float _popIgnoreTimer;
         private float _settleTimer;
@@ -633,6 +659,7 @@ namespace FiftyFifty.Board
             }
 
             ApplyOllie();
+            ApplyVertReturn(dt);
             ApplyHeadingFlip();
             UpdateDisturbance(dt);
             ApplyOrientation(dt);
@@ -697,6 +724,8 @@ namespace FiftyFifty.Board
                 // Using the full reach meant touchdown fired while the board was still a
                 // whole suspension-travel above the ground, killing its fall in mid-air and
                 // then dropping it — which read as a bounce.
+                _groundCollider = hit.collider;
+
                 if (hit.distance <= RideHeight + GroundedTolerance)
                 {
                     nearRideHeight = true;
@@ -1232,36 +1261,63 @@ namespace FiftyFifty.Board
         private void BeginRampHold()
         {
             Vector3 up = _surfaceUp;
-            bool hold;
+            bool steep = Vector3.Angle(Vector3.up, up) >= HoldRampMinAngle;
 
-            if (_hasPendingHold)
+            // Off a quarter pipe, going up, at any steepness past VertReturnMinAngle: come back
+            // down onto it, whatever the angle in.
+            bool quarterPipe = _groundCollider != null && _groundCollider.GetComponentInParent<QuarterPipe>() != null;
+            _vertOver = -Vector3.ProjectOnPlane(up, Vector3.up);
+            _vertReturning = VertReturn
+                             && quarterPipe
+                             && _rb.linearVelocity.y > 0f
+                             && Vector3.Angle(Vector3.up, up) >= VertReturnMinAngle
+                             && _vertOver.sqrMagnitude > 0.0001f;
+
+            if (_vertReturning)
             {
-                // Out of a coping grind: tip back in, unless heading onto the deck behind it.
-                // A small allowance, so riding straight off the end of a coping still drops in.
-                up = _pendingHoldUp;
-                Vector3 intoPit = Vector3.ProjectOnPlane(up, Vector3.up);
-                hold = Vector3.Dot(Vector3.ProjectOnPlane(_rb.linearVelocity, Vector3.up), intoPit.normalized) >= -0.5f;
-                _hasPendingHold = false;
-            }
-            else
-            {
-                hold = Vector3.Angle(Vector3.up, up) >= HoldRampMinAngle;
+                _vertOver.Normalize();
             }
 
-            _holdingRampAngle = HoldRampAngleInAir && hold;
+            _holdingRampAngle = HoldRampAngleInAir && (steep || _vertReturning);
             _holdUp = up;
             _holdTakeoffY = _rb.position.y;
             _holdSeconds = 0f;
         }
 
         /// <summary>
-        /// Asked by a coping grind as it ends: on leaving, tip the board to this up direction (the
-        /// ramp face's) so it drops back in lined up, instead of falling onto the face flat.
+        /// In the air off a quarter pipe: no speed over the top, ever, so the board always drops
+        /// back onto the face. With Vert Land Downhill, the board also turns (nose or tail,
+        /// whichever is nearer) to point down the face, so it lands rolling away from the wall.
         /// </summary>
-        public void RequestRampHold(Vector3 faceUp)
+        private void ApplyVertReturn(float dt)
         {
-            _hasPendingHold = true;
-            _pendingHoldUp = faceUp.normalized;
+            if (!_vertReturning)
+            {
+                return;
+            }
+
+            if (_grounded)
+            {
+                _vertReturning = false;
+                return;
+            }
+
+            Vector3 v = _rb.linearVelocity;
+            float over = Vector3.Dot(v, _vertOver);
+
+            if (over > 0f)
+            {
+                _rb.linearVelocity = v - (_vertOver * over);
+            }
+
+            if (VertLandDownhill && VertLandTurnSpeed > 0f)
+            {
+                float downhill = Mathf.Atan2(-_vertOver.x, -_vertOver.z) * Mathf.Rad2Deg;
+                float nose = Mathf.DeltaAngle(_heading, downhill);
+                float tail = Mathf.DeltaAngle(_heading, downhill + 180f);
+                float turn = Mathf.Abs(nose) <= Mathf.Abs(tail) ? nose : tail;
+                _heading += Mathf.Clamp(turn, -VertLandTurnSpeed * dt, VertLandTurnSpeed * dt);
+            }
         }
 
         /// <summary>
@@ -1347,7 +1403,7 @@ namespace FiftyFifty.Board
             _facingLastHeading = heading;
             _surfaceUp = Vector3.up;
             _holdingRampAngle = false;
-            _hasPendingHold = false;
+            _vertReturning = false;
             _reverseHoldTimer = 0f;
             _slideTimer = 0f;
             _powerslideRecoveryTimer = 0f;
@@ -1383,7 +1439,7 @@ namespace FiftyFifty.Board
             _facingLastHeading += yawDelta;
             _surfaceUp = turn * _surfaceUp;
             _holdingRampAngle = false;
-            _hasPendingHold = false;
+            _vertReturning = false;
 
             _rb.position = position;
             _rb.rotation = rotation;

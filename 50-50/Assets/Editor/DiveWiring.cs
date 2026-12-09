@@ -32,5 +32,30 @@ namespace FiftyFifty.EditorTools
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             Debug.Log($"[50-50] Dive: added to {added} board(s). It is off until you tick Dive Enabled. Save the scene.");
         }
+
+        /// <summary>
+        /// Puts a BoardAssist (training wheels) on every player board. Players toggle it with
+        /// D-pad up / T; it starts on. Remove the component to take it out entirely.
+        /// Menu: 50-50 > Add Assist To Open Scene.
+        /// </summary>
+        [MenuItem("50-50/Add Assist To Open Scene")]
+        public static void WireAssist()
+        {
+            int added = 0;
+
+            foreach (BoardController board in Object.FindObjectsByType<BoardController>(FindObjectsSortMode.None))
+            {
+                if (!board.TryGetComponent(out BallHandler _) || board.TryGetComponent(out BoardAssist _))
+                {
+                    continue;
+                }
+
+                Undo.AddComponent<BoardAssist>(board.gameObject);
+                added++;
+            }
+
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            Debug.Log($"[50-50] Assist: added to {added} board(s). Save the scene.");
+        }
     }
 }

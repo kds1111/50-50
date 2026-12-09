@@ -276,7 +276,8 @@ namespace FiftyFifty.CameraRig
                 // Moving bodies (boards, riders, the ball) are not walls. A hit at distance 0
                 // means the pivot itself starts inside something; ignore that too, or the
                 // camera would collapse onto the rider.
-                if (hit.collider.attachedRigidbody != null || hit.distance <= 0f)
+                // Ignore Raycast layer: the invisible ball ramps and lip walls, never camera walls.
+                if (hit.collider.attachedRigidbody != null || hit.distance <= 0f || hit.collider.gameObject.layer == 2)
                 {
                     continue;
                 }

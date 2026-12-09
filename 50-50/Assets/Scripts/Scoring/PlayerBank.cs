@@ -68,6 +68,17 @@ namespace FiftyFifty.Scoring
         [Tooltip("Most one grind can add, before repetition.")]
         public float GrindCapPerGrind = 0.2f;
 
+        [Header("Combos (2026-12-08)")]
+        [Tooltip("Tricks and grinds strung together without touching the ground (rails do not " +
+                 "count as ground) are one combo: held, then paid together on a clean landing " +
+                 "with a bonus. A bail loses the lot. Off: every trick and grind pays at once, " +
+                 "as before.")]
+        public bool CombosEnabled = true;
+
+        [Tooltip("Combo bonus per extra piece. A combo of n tricks/grinds pays its total times " +
+                 "1 + this × (n − 1): 3 pieces at 0.25 is ×1.5.")]
+        public float ComboStep = 0.25f;
+
         [Header("Losing it")]
         [Tooltip("Fraction of the bank's gain kept on a bail. 0 is the total wipe #8 decided.")]
         [Range(0f, 1f)] public float BailKeeps;
@@ -83,6 +94,25 @@ namespace FiftyFifty.Scoring
 
         private PendingBank _pending;
         private float _lastEventTime = -999f;
+        private FiftyFifty.Board.Grinds.BoardGrindController _grinds;
+        private int _groundTicks;
+        private string _comboLatest = "";
+        private string _comboPaid = "";
+        private float _comboPaidTime = -999f;
+
+        /// <summary>Pieces in the combo building now (0: none).</summary>
+        public int ComboPieces => _pending != null ? _pending.ComboPieces : 0;
+
+        /// <summary>The bonus the building combo would get if landed now.</summary>
+        public float ComboMultiplier => _pending != null ? _pending.Rules.ComboMultiplier(ComboPieces) : 1f;
+
+        /// <summary>The last trick or grind added to the building combo.</summary>
+        public string ComboLatest => _comboLatest;
+
+        /// <summary>What the last landing paid: "COMBO x1.50  +0.23" for two or more pieces, else "KICKFLIP  +0.05".</summary>
+        public string ComboPaid => _comboPaid;
+
+        public float SecondsSinceComboPaid => Time.time - _comboPaidTime;
 
         /// <summary>The multiplier at risk right now.</summary>
         public float Bank => _pending != null ? _pending.Value : StartValue;
@@ -117,6 +147,8 @@ namespace FiftyFifty.Scoring
             {
                 Tricks = GetComponent<BoardTrickController>();
             }
+
+            _grinds = GetComponent<FiftyFifty.Board.Grinds.BoardGrindController>();
 
             _pending = new PendingBank(BuildRules());
             _bank = _pending.Value;
@@ -164,6 +196,7 @@ namespace FiftyFifty.Scoring
             GrindCapPerGrind = GrindCapPerGrind,
             BailKeeps = BailKeeps,
             ConcedeKeeps = ConcedeKeeps,
+            ComboStep = ComboStep,
         };
 
         /// <summary>Grinds are too short to count below this. #12's detection reads it to tell a
@@ -182,6 +215,13 @@ namespace FiftyFifty.Scoring
             // BallHandler and still gates tricks; it never should have reached grind credit.
             // Note the flag it writes is also raised by a knockdown, which a grind fall can
             // never reach — a fall bails instead of crediting.
+            if (CombosEnabled)
+            {
+                BankCredit held = _pending.HoldGrind(grindName, secondsOnRail, ratePerSecond);
+                Hold(held, grindName);
+                return held;
+            }
+
             BankCredit credit = _pending.CreditGrind(grindName, secondsOnRail, ratePerSecond);
             Record(credit, grindName);
             return credit;
@@ -236,10 +276,87 @@ namespace FiftyFifty.Scoring
                 return;
             }
 
+            if (CombosEnabled)
+            {
+                Hold(_pending.HoldTrick(landing), landing.Trick.Name);
+                return;
+            }
+
             Record(_pending.CreditTrick(landing), landing.Trick.Name);
         }
 
-        private void OnBailed() => Forfeit(ForfeitReason.Bail);
+        private void Hold(BankCredit credit, string name)
+        {
+            if (!credit.Counted)
+            {
+                return;
+            }
+
+            _comboLatest = name.ToUpperInvariant();
+            Credited?.Invoke(credit);
+        }
+
+        /// <summary>
+        /// Pays a combo once the board is really on the ground: grounded, off any rail, for two
+        /// steps running. Two, because the step a grind ends in still reads as grounded even
+        /// when the rider popped off it.
+        /// </summary>
+        private void FixedUpdate()
+        {
+            if (!CombosEnabled || _pending == null || _pending.ComboPieces == 0 || Board == null)
+            {
+                _groundTicks = 0;
+                return;
+            }
+
+            bool onGround = Board.Grounded && !(_grinds != null && _grinds.Grinding);
+            _groundTicks = onGround ? _groundTicks + 1 : 0;
+
+            if (_groundTicks >= 2)
+            {
+                PayCombo(withMultiplier: true);
+            }
+        }
+
+        /// <summary>
+        /// Ends the building combo and pays it in: with the bonus on a clean landing, plain on a
+        /// messy rail exit (a graze or an interrupted grind; a fall is a bail and loses it).
+        /// </summary>
+        public void PayCombo(bool withMultiplier)
+        {
+            int pieces = _pending.ComboPieces;
+
+            if (pieces == 0)
+            {
+                return;
+            }
+
+            float multiplier = withMultiplier ? _pending.Rules.ComboMultiplier(pieces) : 1f;
+            float added = _pending.PayCombo(withMultiplier);
+            _groundTicks = 0;
+
+            if (pieces >= 2)
+            {
+                _comboPaid = withMultiplier ? $"COMBO x{multiplier:0.00}  +{added:0.00}" : $"combo  +{added:0.00}";
+                _comboPaidTime = Time.time;
+                Note($"+{added:0.00}  COMBO ({pieces}) x{multiplier:0.00}");
+            }
+            else
+            {
+                // A single trick or grind: its name stays up after landing too.
+                _comboPaid = $"{_comboLatest}  +{added:0.00}";
+                _comboPaidTime = Time.time;
+                Note($"+{added:0.00}  {_comboLatest}");
+            }
+
+            _comboLatest = "";
+        }
+
+        private void OnBailed()
+        {
+            _comboLatest = "";
+            Forfeit(ForfeitReason.Bail);
+        }
 
         private void Forfeit(ForfeitReason reason)
         {

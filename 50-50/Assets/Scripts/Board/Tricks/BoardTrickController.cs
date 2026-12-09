@@ -91,6 +91,14 @@ namespace FiftyFifty.Board.Tricks
                  "case where the trick button is pressed a frame before the ollie.")]
         public float InputBufferSeconds = 0.25f;
 
+        [Tooltip("Several named tricks in one air, one after another (decided 2026-12-08). Off: " +
+                 "one per air, the old rule.")]
+        public bool MultipleTricksPerAir = true;
+
+        [Tooltip("While a trick is running, presses are ignored, except in its last this-many " +
+                 "seconds: such a press is held and starts the next trick the moment this one ends.")]
+        public float ChainWindowSeconds = 0.15f;
+
         [Tooltip("Seconds the rider stays down. The board keeps its momentum and slides through " +
                  "this — it is a knockdown, not a wall.")]
         public float KnockdownSeconds = 1.1f;
@@ -363,6 +371,12 @@ namespace FiftyFifty.Board.Tricks
                 return;
             }
 
+            // Mid-trick presses do not count, except near the end, where they queue the next.
+            if (_run.InTrick && _run.Remaining > ChainWindowSeconds)
+            {
+                return;
+            }
+
             _buffer.Accept(slot);
         }
 
@@ -375,10 +389,23 @@ namespace FiftyFifty.Board.Tricks
                 return;
             }
 
-            // Refused if one is already committed this air: one named trick per air (#6 rule 3),
-            // and no cancelling the one you are in (rule 5).
+            // Never while one runs (no cancelling, #6 rule 5). Several per air since 2026-12-08;
+            // with Multiple Tricks Per Air off, one per air as #6 rule 3 had it.
+            if (!MultipleTricksPerAir && _run.Committed)
+            {
+                return;
+            }
+
+            TrickDefinition finished = _run.State == TrickRunState.Finished ? _run.Trick : null;
+
             if (_run.TryCommit(_definitions[slot - 1]))
             {
+                // The finished trick's turn stays on the mesh; the new one turns from there.
+                if (finished != null)
+                {
+                    _restRotation = _restRotation * RotationFor(finished, 1f);
+                }
+
                 _buffer.Clear();
             }
         }
@@ -402,11 +429,23 @@ namespace FiftyFifty.Board.Tricks
                     // The mesh keeps whatever the trick left it in. A full roll is 360 degrees
                     // and therefore identity; a shuvit is 180 and stays there, which is correct
                     // — with no switch stance (#19) the board rides either way round.
+                    // Earlier tricks of this air already turned the rest pose as they finished.
                     _restRotation = _restRotation * RotationFor(attempted, 1f);
                     _liveRotation = _restRotation;
-                    _lastTrick = attempted.Name;
+                    _lastTrick = string.Join(" + ", System.Linq.Enumerable.Select(_run.LastLanded, t => t.Name));
                     _lastOutcome = "LANDED";
-                    Landed?.Invoke(new TrickLanding(attempted, spin, halfTurns));
+
+                    // One report per trick, in order. The spin belongs to the air, so it rides
+                    // on the last report only, or it would be paid once per trick.
+                    for (int i = 0; i < _run.LastLanded.Count; i++)
+                    {
+                        bool last = i == _run.LastLanded.Count - 1;
+                        Landed?.Invoke(new TrickLanding(
+                            _run.LastLanded[i],
+                            last ? spin : SpinClassifier.GenericAir,
+                            last ? halfTurns : 0));
+                    }
+
                     break;
 
                 case TrickLandingOutcome.Bailed:

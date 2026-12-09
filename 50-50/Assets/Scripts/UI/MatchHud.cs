@@ -57,9 +57,39 @@ namespace FiftyFifty.UI
         [Tooltip("Size of the held-item line, bottom left of each player's half.")]
         public float ItemSize = 40f;
 
+        [Header("Combo")]
+        [Tooltip("Size of the combo line, low in the middle of each player's half: the latest " +
+                 "trick while a combo builds, \"COMBO\" once it has two pieces, the payout when it lands.")]
+        public float ComboSize = 34f;
+
+        [Tooltip("Seconds a landed trick or combo, and its payout, stays up after landing.")]
+        public float ComboShowSeconds = 3f;
+
+        [Tooltip("How much the word COMBO grows and shrinks, as a fraction of its size. 0.06 is a 6% pulse.")]
+        [Range(0f, 0.3f)] public float ComboPulse = 0.06f;
+
+        [Tooltip("Pulses per second.")]
+        public float ComboPulseSpeed = 1.5f;
+
+        [Tooltip("How far the word COMBO wobbles up and down, as a fraction of a line. 0 for none.")]
+        [Range(0f, 0.2f)] public float ComboShake = 0.04f;
+
+        [Tooltip("How fast it wobbles, per second.")]
+        public float ComboShakeSpeed = 14f;
+
+        [Tooltip("Gap, in pixels, between the combo line and the bottom of the half.")]
+        public float ComboMargin = 120f;
+
         [Header("Ball cam")]
         [Tooltip("Size of the BALL CAM label, top left of a player's half while their ball cam is on.")]
         public float BallCamSize = 28f;
+
+        [Header("Assist")]
+        [Tooltip("Size of the ASSIST ON / OFF line, under the ball cam label, shown briefly after toggling.")]
+        public float AssistSize = 22f;
+
+        [Tooltip("Seconds ASSIST ON / OFF stays up after toggling.")]
+        public float AssistShowSeconds = 2f;
 
         [Header("Banners")]
         [Tooltip("The kickoff countdown and GO.")]
@@ -80,6 +110,9 @@ namespace FiftyFifty.UI
             public TextMeshProUGUI Banner;
             public TextMeshProUGUI Item;
             public TextMeshProUGUI BallCam;
+            public TextMeshProUGUI Assist;
+            public TextMeshProUGUI Combo;
+            public FiftyFifty.Board.PlayerBoardInput Input;
             public FiftyFifty.CameraRig.BoardChaseCamera Camera;
             public PlayerItems Items;
         }
@@ -140,6 +173,11 @@ namespace FiftyFifty.UI
                 RectTransform ballCam = GameUI.Pin(view.Region, "Ball Cam", new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero);
                 view.BallCam = GameUI.Text(ballCam, "Text", _style, BallCamSize, cream, TextAlignmentOptions.TopLeft);
                 view.Camera = _director.PlayerCamera(i);
+                view.Assist = GameUI.Text(ballCam, "Assist", _style, AssistSize, cream, TextAlignmentOptions.TopLeft);
+                view.Input = board != null ? board.GetComponent<FiftyFifty.Board.PlayerBoardInput>() : null;
+
+                RectTransform combo = GameUI.Pin(view.Region, "Combo", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero);
+                view.Combo = GameUI.Text(combo, "Text", _style, ComboSize, _style != null ? _style.Gold : Color.yellow, TextAlignmentOptions.Bottom);
 
                 RectTransform middle = GameUI.Pin(view.Region, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
                 view.Banner = GameUI.Text(middle, "Text", _style, BannerSize, cream, TextAlignmentOptions.Center);
@@ -233,7 +271,67 @@ namespace FiftyFifty.UI
                 ballCamRect.sizeDelta = new Vector2(BallCamSize * 8f, BallCamSize * 1.2f);
                 ballCamRect.anchoredPosition = Vector2.zero;
                 Set(view.BallCam, view.Camera != null && view.Camera.BallCamOn ? "BALL CAM" : "");
+
+                var assistRect = (RectTransform)view.Assist.transform;
+                view.Assist.fontSize = AssistSize;
+                assistRect.anchorMin = assistRect.anchorMax = new Vector2(0f, 1f);
+                assistRect.pivot = new Vector2(0f, 1f);
+                assistRect.sizeDelta = new Vector2(AssistSize * 8f, AssistSize * 1.2f);
+                assistRect.anchoredPosition = new Vector2(0f, -BallCamSize * 1.2f);
+                var comboPin = (RectTransform)view.Combo.transform.parent;
+                comboPin.anchoredPosition = new Vector2(0f, ComboMargin);
+                var comboRect = (RectTransform)view.Combo.transform;
+                view.Combo.fontSize = ComboSize;
+                comboRect.anchorMin = comboRect.anchorMax = new Vector2(0.5f, 0f);
+                comboRect.pivot = new Vector2(0.5f, 0f);
+                comboRect.sizeDelta = new Vector2(ComboSize * 16f, ComboSize * 2.6f);
+                comboRect.anchoredPosition = Vector2.zero;
+                Set(view.Combo, hasBank ? Animate(ComboLine(playerBank)) : "");
+
+                bool showAssist = view.Input != null && Time.unscaledTime - view.Input.AssistToggledAt < AssistShowSeconds;
+                Set(view.Assist, showAssist ? (view.Input.AssistOn ? "ASSIST ON" : "ASSIST OFF") : "");
             }
+        }
+
+        /// <summary>
+        /// Kept short on purpose: the latest trick while a combo builds, with COMBO above it once
+        /// there are two pieces, and the payout for a moment after it lands.
+        /// </summary>
+        private string ComboLine(PlayerBank bank)
+        {
+            if (bank.ComboPieces >= 2)
+            {
+                return $"COMBO x{bank.ComboMultiplier:0.00}\n{bank.ComboLatest}";
+            }
+
+            if (bank.ComboPieces == 1)
+            {
+                return bank.ComboLatest;
+            }
+
+            return bank.SecondsSinceComboPaid < ComboShowSeconds ? bank.ComboPaid : "";
+        }
+
+        /// <summary>
+        /// The COMBO line breathes: a small grow-and-shrink plus a little wobble, on the first
+        /// line only, so the trick name under it stays still and readable.
+        /// </summary>
+        private string Animate(string line)
+        {
+            if (string.IsNullOrEmpty(line) || !line.StartsWith("COMBO"))
+            {
+                return line;
+            }
+
+            float t = Time.unscaledTime;
+            float size = 100f * (1f + (ComboPulse * Mathf.Sin(t * ComboPulseSpeed * Mathf.PI * 2f)));
+            float wobble = ComboShake * Mathf.Sin(t * ComboShakeSpeed * Mathf.PI * 2f);
+
+            int end = line.IndexOf('\n');
+            string head = end >= 0 ? line.Substring(0, end) : line;
+            string rest = end >= 0 ? line.Substring(end) : "";
+
+            return $"<size={size:0}%><voffset={wobble:0.000}em>{head}</voffset></size>{rest}";
         }
 
         /// <summary>What the player holds, or how long the Helmet has left. Empty with nothing.</summary>
