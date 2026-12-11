@@ -8,12 +8,21 @@ namespace FiftyFifty.Items
         Landmine,
         Helmet,
         HomingBall,
+
+        // Added 2026-12-10 for the dev to try. Appended, never inserted: scenes store these as
+        // numbers, and the weights arrays are in this order.
+        Goalie,
+        Shockwave,
+        Magnet,
+        Rocket,
+        WallDash,
     }
 
     /// <summary>
     /// Which item an item box hands out. Plain C#, so the odds are tested headlessly.
     ///
-    /// Weights are in ItemKind order without None: freeze gun, landmine, helmet, homing ball.
+    /// Weights are in ItemKind order without None: freeze gun, landmine, helmet, homing ball,
+    /// goalie, shockwave, magnet, rocket, wall dash. A shorter array simply never hands out the later ones.
     /// A player who is behind rolls on the trailing weights (gentle catch-up); everyone else,
     /// including both players when level, rolls on the normal ones. The homing ball is meant to
     /// be weighted only in the trailing set, but that is the weights' choice, not this code's.
@@ -22,6 +31,9 @@ namespace FiftyFifty.Items
     {
         /// <summary>True when this side is strictly behind. Level is not behind.</summary>
         public static bool IsTrailing(float ownScore, float opponentScore) => ownScore < opponentScore;
+
+        /// <summary>How many items there are, None not counted.</summary>
+        public static readonly int KindCount = System.Enum.GetValues(typeof(ItemKind)).Length - 1;
 
         /// <summary>
         /// The item for a roll in [0, 1). Negative weights count as zero; all zero gives None.
@@ -33,7 +45,7 @@ namespace FiftyFifty.Items
                 return ItemKind.None;
             }
 
-            int count = weights.Length < 4 ? weights.Length : 4;
+            int count = weights.Length < KindCount ? weights.Length : KindCount;
             float total = 0f;
 
             for (int i = 0; i < count; i++)

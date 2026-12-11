@@ -49,6 +49,11 @@ namespace FiftyFifty.EditorTools
         private const string Generated = "Assets/Kenney/MiniSkate/Generated/";
         private const string MapPrefab = "Assets/Kenney/Kenney Map.prefab";
         private const string MapName = "Kenney Map";
+        private const string MapMaterialFolder = "Assets/Kenney/MiniSkate/Generated/Map Materials";
+
+        // The colours BuildFloorAndWalls paints with, for putting back lost materials.
+        private static readonly Color WallColour = new(0.62f, 0.6f, 0.78f);
+        private static readonly Color LineColour = new(0.93f, 0.42f, 0.2f);
 
         /// <summary>
         /// Metres per Kenney tile. Sets the size of every piece of terrain at once: at 4 a quarter
@@ -420,6 +425,8 @@ namespace FiftyFifty.EditorTools
                 }
             }
 
+            int persisted = PersistSceneMaterials(map);
+
             bool isOurs = PrefabUtility.IsPartOfPrefabInstance(map) &&
                           PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(map) == MapPrefab;
 
@@ -442,7 +449,144 @@ namespace FiftyFifty.EditorTools
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"[50-50] Kenney map saved to {MapPrefab} ({gathered} loose piece(s) gathered). Commit it to keep it safe.");
+            Debug.Log($"[50-50] Kenney map saved to {MapPrefab} ({gathered} loose piece(s) gathered, " +
+                      $"{persisted} scene-only material(s) saved as assets). Commit it to keep it safe.");
+        }
+
+        /// <summary>
+        /// A material made in code (GreyboxParts.Paint) lives only inside the scene. A prefab
+        /// cannot point at it, so saving the map stored those slots empty and the walls and
+        /// halfway line rendered pink once a rebuild dropped the scene's own copy (2026-12-10).
+        /// This saves each one as an asset first, so the prefab keeps it.
+        /// </summary>
+        private static int PersistSceneMaterials(GameObject map)
+        {
+            int saved = 0;
+
+            foreach (Renderer renderer in map.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] materials = renderer.sharedMaterials;
+                bool changed = false;
+
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    if (materials[i] == null || AssetDatabase.Contains(materials[i]))
+                    {
+                        continue;
+                    }
+
+                    EnsureFolder(MapMaterialFolder);
+                    string path = AssetDatabase.GenerateUniqueAssetPath($"{MapMaterialFolder}/{renderer.name}.mat");
+                    AssetDatabase.CreateAsset(materials[i], path);
+                    changed = true;
+                    saved++;
+                }
+
+                if (changed)
+                {
+                    Undo.RecordObject(renderer, "Save map materials");
+                    renderer.sharedMaterials = materials;
+                }
+            }
+
+            if (saved > 0)
+            {
+                AssetDatabase.SaveAssets();
+            }
+
+            return saved;
+        }
+
+        /// <summary>
+        /// Puts back the materials the saved map lost: every visible renderer in the map prefab
+        /// with an empty material slot gets the wall colour, or the line colour for the halfway
+        /// line, as a saved asset. Fixes the pink walls. Menu: 50-50 > Repair Kenney Map Materials.
+        /// </summary>
+        [MenuItem("50-50/Repair Kenney Map Materials")]
+        public static void RepairMapMaterials()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(MapPrefab) == null)
+            {
+                Debug.LogWarning($"[50-50] No map prefab at {MapPrefab}.");
+                return;
+            }
+
+            GameObject root = PrefabUtility.LoadPrefabContents(MapPrefab);
+            int repaired = 0;
+
+            try
+            {
+                foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!renderer.enabled)
+                    {
+                        continue;
+                    }
+
+                    Material[] materials = renderer.sharedMaterials;
+                    bool changed = false;
+
+                    for (int i = 0; i < materials.Length; i++)
+                    {
+                        if (materials[i] != null)
+                        {
+                            continue;
+                        }
+
+                        bool line = renderer.name.Contains("Line");
+                        materials[i] = ColourMaterial(line ? "Halfway Line" : "Wall", line ? LineColour : WallColour);
+                        changed = true;
+                    }
+
+                    if (changed)
+                    {
+                        renderer.sharedMaterials = materials;
+                        repaired++;
+                    }
+                }
+
+                if (repaired > 0)
+                {
+                    PrefabUtility.SaveAsPrefabAsset(root, MapPrefab);
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+
+            Debug.Log($"[50-50] Kenney map: {repaired} renderer(s) given back a material. Commit the prefab and Map Materials folder.");
+        }
+
+        private static Material ColourMaterial(string name, Color colour)
+        {
+            string path = $"{MapMaterialFolder}/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+
+            if (material != null)
+            {
+                return material;
+            }
+
+            EnsureFolder(MapMaterialFolder);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            material = new Material(shader) { color = colour };
+            AssetDatabase.CreateAsset(material, path);
+            AssetDatabase.SaveAssets();
+            return material;
+        }
+
+        private static void EnsureFolder(string folder)
+        {
+            if (AssetDatabase.IsValidFolder(folder))
+            {
+                return;
+            }
+
+            int slash = folder.LastIndexOf('/');
+            string parent = folder.Substring(0, slash);
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, folder.Substring(slash + 1));
         }
 
         /// <summary>

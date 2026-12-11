@@ -126,6 +126,45 @@ namespace FiftyFifty.Ball
                  "at their feet instead.")]
         public bool StripSendsBall = true;
 
+        [Header("Scramble (2026-12-10: the kickoff grab-punch fight)")]
+        [Tooltip("Seconds after a grab in which nobody can strip you. Every grab gets a moment " +
+                 "of possession instead of being undone the same instant.")]
+        public float GrabProtectSeconds = 0.5f;
+
+        [Tooltip("Seconds after a strip in which nobody can catch the ball, the stripper " +
+                 "included, so it travels and has to be chased.")]
+        public float StripNoCatchSeconds = 0.4f;
+
+        [Tooltip("Seconds a stripped player cannot punch. They already cannot grab for Grab " +
+                 "Cooldown. Winning a strip then means something.")]
+        public float StripStaggerSeconds = 0.35f;
+
+        [Tooltip("Speed a stripped player is knocked along the strip, m/s.")]
+        public float StripKnockback = 3f;
+
+        [Tooltip("Both players punch the loose ball within Clash Window of each other: it pops " +
+                 "straight up and both are knocked apart. A tip-off instead of a slap fight.")]
+        public bool ClashEnabled = true;
+
+        [Tooltip("Seconds between the two punches that still counts as together.")]
+        public float ClashWindow = 0.12f;
+
+        [Tooltip("Extra reach for the second punch of a clash, metres: the first punch has " +
+                 "already moved the ball a little.")]
+        public float ClashExtraReach = 1.5f;
+
+        [Tooltip("Speed the ball pops straight up in a clash, m/s.")]
+        public float ClashPopSpeed = 9f;
+
+        [Tooltip("Speed both players are knocked apart in a clash, m/s.")]
+        public float ClashKnockback = 5f;
+
+        [Tooltip("Seconds nobody can catch the ball after a clash.")]
+        public float ClashNoCatchSeconds = 0.5f;
+
+        [Tooltip("Seconds the whole game freezes on a strip or a clash, so the hit lands. 0: off.")]
+        [Range(0f, 0.2f)] public float HitStopSeconds = 0.05f;
+
         [Header("Carry debuffs — play these against each other")]
         [Tooltip("Top speed lost while carrying, as a fraction.")]
         [Range(0f, 0.9f)] public float CarryTopSpeedPenalty = 0.15f;
@@ -153,6 +192,7 @@ namespace FiftyFifty.Ball
         [SerializeField] private float _grabCooldownRemaining;
         [SerializeField] private float _punchCooldownRemaining;
         [SerializeField] private float _lastPunchSpeed;
+        [SerializeField] private float _carryTime;
         [SerializeField] private string _lastEvent = "-";
 
         public bool Carrying => _carrying;
@@ -163,8 +203,23 @@ namespace FiftyFifty.Ball
         /// </summary>
         [System.NonSerialized] public bool PunchSuppressed;
 
+        /// <summary>
+        /// Set by the power-ups while this player is frozen in ice: they can neither hold nor
+        /// grab the ball. A knockdown does the same on its own (see HandsOut).
+        /// </summary>
+        [System.NonSerialized] public bool HandsBlocked;
+
+        /// <summary>Frozen or knocked down: no carrying, no grabbing.</summary>
+        public bool HandsOut => HandsBlocked || (_trickController != null && _trickController.KnockedDown);
+
         /// <summary>Set by the Helmet power-up: nobody can strip the ball from this player.</summary>
         [System.NonSerialized] public bool StripImmune;
+
+        /// <summary>Just grabbed it: inside GrabProtectSeconds.</summary>
+        public bool FreshGrab => _carrying && _carryTime < GrabProtectSeconds;
+
+        /// <summary>Nobody can strip this player right now: a helmet, or a fresh grab.</summary>
+        public bool StripBlocked => StripImmune || FreshGrab;
 
         /// <summary>Would a punch connect right now? On the HUD, so a whiff is legible.</summary>
         public bool BallInPunchArc => Ball != null && !Ball.Carried && InPunchArc();
@@ -189,7 +244,7 @@ namespace FiftyFifty.Ball
                     return false;
                 }
 
-                if (Ball.Carried && !(Ball.Holder is BallHandler victim && victim != this && !victim.StripImmune))
+                if (Ball.Carried && !(Ball.Holder is BallHandler victim && victim != this && !victim.StripBlocked))
                 {
                     return false;
                 }
@@ -327,12 +382,20 @@ namespace FiftyFifty.Ball
 
             if (_carrying)
             {
+                _carryTime += dt;
                 Ball.SetCarryPoint(CarryWorldPoint, BodyVelocity);
                 TickHoldTimer(dt);
             }
             else
             {
                 RefillHoldMeter(dt);
+            }
+
+            // Frozen or down and somehow still holding it (2026-12-10: a freeze hit could leave
+            // the ball with the player): it goes, every step, whatever caused it.
+            if (_carrying && HandsOut)
+            {
+                LoseBall(BodyVelocity + (AimDirection * FumbleForwardSpeed));
             }
 
             if (input.PunchPressed && (_carrying || !PunchSuppressed))
@@ -401,7 +464,7 @@ namespace FiftyFifty.Ball
 
         private void TryGrab()
         {
-            if (!GrabEnabled || _grabCooldownRemaining > 0f || Ball.Carried)
+            if (!GrabEnabled || _grabCooldownRemaining > 0f || Ball.Carried || Ball.CatchLocked || HandsOut)
             {
                 return;
             }
@@ -436,6 +499,7 @@ namespace FiftyFifty.Ball
 
             Ball.Attach(this, CarryWorldPoint, BodyVelocity);
             _carrying = true;
+            _carryTime = 0f;
             _lastEvent = $"GRAB ({_holdRemaining:0.0}s of hold left)";
         }
 
@@ -473,6 +537,11 @@ namespace FiftyFifty.Ball
                 return;
             }
 
+            if (TryClash())
+            {
+                return;
+            }
+
             if (!InPunchArc())
             {
                 _lastEvent = "punch — whiff";
@@ -484,23 +553,26 @@ namespace FiftyFifty.Ball
             // to decide is worth keeping.
             if (Ball.Carried && Ball.Holder is BallHandler victim && victim != this)
             {
-                if (victim.StripImmune)
+                if (victim.StripBlocked)
                 {
-                    _lastEvent = "punch — blocked (helmet)";
+                    _lastEvent = victim.StripImmune ? "punch — blocked (helmet)" : "punch — blocked (just grabbed)";
                     return;
                 }
 
-                victim.ForceRelease();
+                victim.ForceRelease(AimDirection);
+                HitStop.Freeze(HitStopSeconds);
 
                 if (!StripSendsBall)
                 {
                     Ball.Release(Vector3.zero, Ball.PunchClips);
+                    Ball.LockCatch(StripNoCatchSeconds);
                     Struck?.Invoke(Ball.Position);
                     _lastEvent = "STRIP (dropped at their feet)";
                     return;
                 }
 
                 Strike("STRIP");
+                Ball.LockCatch(StripNoCatchSeconds);
                 return;
             }
 
@@ -514,9 +586,61 @@ namespace FiftyFifty.Ball
 
             Struck?.Invoke(Ball.Position);
             Ball.Release(velocity, Ball.PunchClips);
+            Ball.NoteStrike(this);
 
             _lastPunchSpeed = velocity.magnitude;
             _lastEvent = $"{label} {_lastPunchSpeed:0.0} m/s";
+        }
+
+        /// <summary>
+        /// The other player punched the loose ball a moment ago and this punch comes in on top:
+        /// the ball pops straight up, both riders are knocked apart, and for a moment nobody can
+        /// catch it. Turns the kickoff slap fight into a tip-off.
+        /// </summary>
+        private bool TryClash()
+        {
+            if (!ClashEnabled || _carrying || Ball.Carried || Ball.SinceStrike > ClashWindow)
+            {
+                return false;
+            }
+
+            if (!(Ball.LastStriker is BallHandler other) || other == this)
+            {
+                return false;
+            }
+
+            if (Vector3.Distance(PunchOrigin, Ball.Position) > PunchReach + ClashExtraReach + Ball.Radius)
+            {
+                return false;
+            }
+
+            Vector3 apart = BodyPosition - other.BodyPosition;
+            apart.y = 0f;
+            apart = apart.sqrMagnitude > 0.0001f ? apart.normalized : -AimDirection;
+
+            Knock(apart * ClashKnockback);
+            other.Knock(-apart * ClashKnockback);
+
+            Struck?.Invoke(Ball.Position);
+            Ball.Release(Vector3.up * ClashPopSpeed, Ball.PunchClips);
+            Ball.LockCatch(ClashNoCatchSeconds);
+
+            // Nobody's strike any more: a third punch is a normal punch, not another clash.
+            Ball.NoteStrike(null);
+            HitStop.Freeze(HitStopSeconds);
+
+            _lastEvent = "CLASH";
+            other._lastEvent = "CLASH";
+            return true;
+        }
+
+        /// <summary>A shove along the ground. A dummy with no board stands firm.</summary>
+        private void Knock(Vector3 velocity)
+        {
+            if (Board != null && Board.Body != null)
+            {
+                Board.Body.linearVelocity += new Vector3(velocity.x, 0f, velocity.z);
+            }
         }
 
         /// <summary>
@@ -621,6 +745,41 @@ namespace FiftyFifty.Ball
         }
 
         private FiftyFifty.Board.Tricks.BoardTrickController _trickController;
+
+        /// <summary>
+        /// Stripped by another player: lose the ball, stagger (no punching for a moment) and
+        /// get knocked along the strip.
+        /// </summary>
+        public void ForceRelease(Vector3 knockDirection)
+        {
+            ForceRelease();
+            _punchCooldownRemaining = Mathf.Max(_punchCooldownRemaining, StripStaggerSeconds);
+            Knock(knockDirection.normalized * StripKnockback);
+        }
+
+        /// <summary>
+        /// Let go of the ball for good: it leaves at the given velocity, and the grab cooldown
+        /// runs. Safe to call when not carrying. For hits that knock the ball loose.
+        /// </summary>
+        public void LoseBall(Vector3 velocity)
+        {
+            bool holding = Ball != null && Ball.Holder == this;
+
+            if (!holding && !_carrying)
+            {
+                return;
+            }
+
+            if (holding)
+            {
+                Ball.Release(velocity, Ball.FumbleClips);
+            }
+
+            _carrying = false;
+            _timeSinceRelease = 0f;
+            _grabCooldownRemaining = Mathf.Max(_grabCooldownRemaining, GrabCooldown);
+            _lastEvent = "LOST THE BALL";
+        }
 
         /// <summary>Someone took it off us. Called by whoever did.</summary>
         public void ForceRelease()

@@ -120,6 +120,25 @@ namespace FiftyFifty.Ball
         /// <summary>Who is holding it, or null. Compared by reference, never by tag.</summary>
         public Component Holder { get; private set; }
 
+        /// <summary>
+        /// Seconds left in which nobody may catch it: after a strip or a clash, so the ball
+        /// actually travels instead of landing straight back in someone's hands (2026-12-10).
+        /// </summary>
+        public float CatchLockRemaining { get; private set; }
+        public bool CatchLocked => CatchLockRemaining > 0f;
+
+        /// <summary>Who punched it last, and how many seconds ago. For the clash.</summary>
+        public Component LastStriker { get; private set; }
+        public float SinceStrike { get; private set; } = 100f;
+
+        public void LockCatch(float seconds) => CatchLockRemaining = Mathf.Max(CatchLockRemaining, seconds);
+
+        public void NoteStrike(Component striker)
+        {
+            LastStriker = striker;
+            SinceStrike = 0f;
+        }
+
         private Rigidbody _rb;
         private SphereCollider _collider;
         private Vector3 _carryPoint;
@@ -203,6 +222,9 @@ namespace FiftyFifty.Ball
         /// <summary>One simulation step. Public and dt-explicit so the probe can drive it.</summary>
         public void SimulateTick(float dt)
         {
+            CatchLockRemaining = Mathf.Max(0f, CatchLockRemaining - dt);
+            SinceStrike += dt;
+
             // Carried is asked FIRST, because a carried ball is already out of the physics
             // world and the freeze has nothing to do to it. Asking Frozen first stopped the ball
             // tracking its carry point, so a whistle during a carry left it behind and it
@@ -295,6 +317,10 @@ namespace FiftyFifty.Ball
 
         public void ResetTo(Vector3 position)
         {
+            CatchLockRemaining = 0f;
+            LastStriker = null;
+            SinceStrike = 100f;
+
             if (_carried)
             {
                 Release(Vector3.zero);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FiftyFifty.Ball;
 using FiftyFifty.Items;
 using FiftyFifty.Match;
 using FiftyFifty.Scoring;
@@ -91,6 +92,38 @@ namespace FiftyFifty.UI
         [Tooltip("Seconds ASSIST ON / OFF stays up after toggling.")]
         public float AssistShowSeconds = 2f;
 
+        [Header("Dive")]
+        [Tooltip("Size of the dive line, bottom left above the item: charge, READY, IN RANGE, " +
+                 "or why a press did nothing. Only while the dive is enabled.")]
+        public float DiveSize = 24f;
+
+        [Tooltip("Seconds OUT OF RANGE / NO CHARGE stays up after a refused dive.")]
+        public float DiveRefusedShowSeconds = 0.8f;
+
+        [Header("Colours")]
+        [Tooltip("Show each player's bank and score in the other side's colour. Only the bank " +
+                 "and the score: goals, portals and the goal compass keep the side colours. " +
+                 "Read when the HUD is built, at the start of the match.")]
+        public bool SwapBankAndScoreColours = true;
+
+        [Header("Goal compass")]
+        [Tooltip("An arrow on each player's screen pointing at the goal they score in, whether " +
+                 "it is in view or not. In the colour of that goal's portal.")]
+        public bool GoalCompass = true;
+
+        [Tooltip("Size of the arrow.")]
+        [Range(2f, 120f)] public float GoalArrowSize = 12f;
+
+        [Tooltip("Size of the GOAL label beside the arrow. 0 hides it.")]
+        [Range(0f, 60f)] public float GoalLabelSize = 10f;
+
+        [Tooltip("How far in from the screen edge the arrow sits while the goal is out of view, " +
+                 "as a share of the player's view.")]
+        [Range(0f, 0.3f)] public float GoalArrowEdgeInset = 0.07f;
+
+        [Tooltip("Metres above the middle of the goal the arrow hovers while the goal is in view.")]
+        public float GoalMarkerHeight = 3.5f;
+
         [Header("Banners")]
         [Tooltip("The kickoff countdown and GO.")]
         public float BannerSize = 150f;
@@ -112,6 +145,14 @@ namespace FiftyFifty.UI
             public TextMeshProUGUI BallCam;
             public TextMeshProUGUI Assist;
             public TextMeshProUGUI Combo;
+            public TextMeshProUGUI Dive;
+            public RectTransform Compass;
+            public RectTransform CompassArrow;
+            public TextMeshProUGUI CompassLabel;
+            public UnityEngine.Camera Eye;
+            public Vector3 Goal;
+            public bool HasGoal;
+            public FiftyFifty.Board.BoardDive DiveSource;
             public FiftyFifty.Board.PlayerBoardInput Input;
             public FiftyFifty.CameraRig.BoardChaseCamera Camera;
             public PlayerItems Items;
@@ -156,7 +197,7 @@ namespace FiftyFifty.UI
 
             for (int i = 0; i < _director.PlayerCount; i++)
             {
-                Color side = SideColor(_director.PlayerSide(i));
+                Color side = ScoreColor(_director.PlayerSide(i));
                 var view = new PlayerView { Region = GameUI.Fill(_canvas.transform, $"Player {i + 1}") };
 
                 RectTransform bank = GameUI.Pin(view.Region, "Bank", new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero);
@@ -169,6 +210,8 @@ namespace FiftyFifty.UI
                 view.Item = GameUI.Text(item, "Text", _style, ItemSize, cream, TextAlignmentOptions.BottomLeft);
                 var board = _director.PlayerBoard(i);
                 view.Items = board != null ? board.GetComponent<PlayerItems>() : null;
+                view.Dive = GameUI.Text(item, "Dive", _style, DiveSize, cream, TextAlignmentOptions.BottomLeft);
+                view.DiveSource = board != null ? board.GetComponent<FiftyFifty.Board.BoardDive>() : null;
 
                 RectTransform ballCam = GameUI.Pin(view.Region, "Ball Cam", new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero);
                 view.BallCam = GameUI.Text(ballCam, "Text", _style, BallCamSize, cream, TextAlignmentOptions.TopLeft);
@@ -179,6 +222,8 @@ namespace FiftyFifty.UI
                 RectTransform combo = GameUI.Pin(view.Region, "Combo", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero);
                 view.Combo = GameUI.Text(combo, "Text", _style, ComboSize, _style != null ? _style.Gold : Color.yellow, TextAlignmentOptions.Bottom);
 
+                BuildCompass(view, _director.PlayerSide(i));
+
                 RectTransform middle = GameUI.Pin(view.Region, "Banner", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
                 view.Banner = GameUI.Text(middle, "Text", _style, BannerSize, cream, TextAlignmentOptions.Center);
 
@@ -187,9 +232,9 @@ namespace FiftyFifty.UI
 
             _board = GameUI.Pin(_canvas.transform, "Scoreboard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
             _boardPanel = GameUI.Panel(_board, "Panel", panel);
-            _scoreA = GameUI.Text(_board, "Score A", _style, ScoreSize, SideColor(Side.A), TextAlignmentOptions.Center);
+            _scoreA = GameUI.Text(_board, "Score A", _style, ScoreSize, ScoreColor(Side.A), TextAlignmentOptions.Center);
             _clock = GameUI.Text(_board, "Clock", _style, ClockSize, cream, TextAlignmentOptions.Center);
-            _scoreB = GameUI.Text(_board, "Score B", _style, ScoreSize, SideColor(Side.B), TextAlignmentOptions.Center);
+            _scoreB = GameUI.Text(_board, "Score B", _style, ScoreSize, ScoreColor(Side.B), TextAlignmentOptions.Center);
 
             _result = GameUI.Pin(_canvas.transform, "Result", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero);
             Image resultPanel = GameUI.Panel(_result, "Panel", panel);
@@ -262,6 +307,14 @@ namespace FiftyFifty.UI
                 itemRect.anchoredPosition = Vector2.zero;
                 Set(view.Item, ItemLine(view.Items));
 
+                var diveRect = (RectTransform)view.Dive.transform;
+                view.Dive.fontSize = DiveSize;
+                diveRect.anchorMin = diveRect.anchorMax = Vector2.zero;
+                diveRect.pivot = Vector2.zero;
+                diveRect.sizeDelta = new Vector2(DiveSize * 14f, DiveSize * 1.2f);
+                diveRect.anchoredPosition = new Vector2(0f, string.IsNullOrEmpty(view.Item.text) ? 0f : ItemSize * 1.2f);
+                Set(view.Dive, DiveLine(view.DiveSource));
+
                 var ballCamPin = (RectTransform)view.BallCam.transform.parent;
                 ballCamPin.anchoredPosition = new Vector2(BankMargin, -BankMargin);
                 var ballCamRect = (RectTransform)view.BallCam.transform;
@@ -288,9 +341,185 @@ namespace FiftyFifty.UI
                 comboRect.anchoredPosition = Vector2.zero;
                 Set(view.Combo, hasBank ? Animate(ComboLine(playerBank)) : "");
 
+                UpdateCompass(view);
+
                 bool showAssist = view.Input != null && Time.unscaledTime - view.Input.AssistToggledAt < AssistShowSeconds;
                 Set(view.Assist, showAssist ? (view.Input.AssistOn ? "ASSIST ON" : "ASSIST OFF") : "");
             }
+        }
+
+        /// <summary>
+        /// The arrow for the goal this side scores in: the one the other side defends.
+        /// </summary>
+        private void BuildCompass(PlayerView view, Side side)
+        {
+            GoalTargetVolume target = null;
+
+            foreach (GoalTargetVolume goal in FindObjectsByType<GoalTargetVolume>(FindObjectsSortMode.None))
+            {
+                if (goal.DefendedBy != side)
+                {
+                    target = goal;
+                    break;
+                }
+            }
+
+            if (target == null || view.Camera == null || !view.Camera.TryGetComponent(out view.Eye))
+            {
+                return;
+            }
+
+            // Goals never move: read once.
+            view.Goal = target.TryGetComponent(out BoxCollider box) ? box.bounds.center : target.transform.position;
+            view.HasGoal = true;
+            Color colour = SideColor(target.DefendedBy);
+
+            view.Compass = GameUI.Pin(view.Region, "Goal Compass", Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero);
+
+            var arrow = new GameObject("Arrow", typeof(RectTransform));
+            arrow.transform.SetParent(view.Compass, false);
+            var image = arrow.AddComponent<Image>();
+            image.sprite = ArrowSprite();
+            image.color = colour;
+            image.raycastTarget = false;
+            view.CompassArrow = (RectTransform)arrow.transform;
+
+            view.CompassLabel = GameUI.Text(view.Compass, "Label", _style, GoalLabelSize, colour, TextAlignmentOptions.Center);
+            view.CompassLabel.text = "GOAL";
+        }
+
+        /// <summary>
+        /// In view: the arrow hovers over the goal, pointing down at it. Out of view, or behind:
+        /// it sits on the edge of the player's screen, pointing the way to turn.
+        /// </summary>
+        private void UpdateCompass(PlayerView view)
+        {
+            if (view.Compass == null)
+            {
+                return;
+            }
+
+            bool show = GoalCompass && view.HasGoal && view.Eye != null && view.Eye.isActiveAndEnabled;
+            view.Compass.gameObject.SetActive(show);
+
+            if (!show)
+            {
+                return;
+            }
+
+            Vector3 vp = view.Eye.WorldToViewportPoint(view.Goal + (Vector3.up * GoalMarkerHeight));
+            bool behind = vp.z < 0f;
+
+            if (behind)
+            {
+                // Behind the camera the projection comes out mirrored.
+                vp.x = 1f - vp.x;
+                vp.y = 1f - vp.y;
+            }
+
+            float inset = Mathf.Clamp(GoalArrowEdgeInset, 0f, 0.45f);
+            bool inView = !behind && vp.x >= inset && vp.x <= 1f - inset && vp.y >= inset && vp.y <= 1f - inset;
+            Vector2 at = new(vp.x, vp.y);
+            Vector2 size = view.Region.rect.size;
+            Vector2 pointing;
+
+            if (inView)
+            {
+                pointing = Vector2.down;
+            }
+            else
+            {
+                Vector2 fromMiddle = at - new Vector2(0.5f, 0.5f);
+
+                if (behind && fromMiddle.sqrMagnitude < 0.0001f)
+                {
+                    fromMiddle = Vector2.down;
+                }
+
+                // Out to the inset edge of the view, along the line from the middle.
+                float reach = 0.5f - inset;
+                float scale = Mathf.Max(Mathf.Abs(fromMiddle.x), Mathf.Abs(fromMiddle.y)) / Mathf.Max(0.0001f, reach);
+                at = new Vector2(0.5f, 0.5f) + (fromMiddle / Mathf.Max(scale, 0.0001f));
+
+                // The direction in pixels, so a wide view does not bend the arrow.
+                pointing = Vector2.Scale(fromMiddle, size).normalized;
+            }
+
+            view.Compass.anchorMin = view.Compass.anchorMax = at;
+            view.Compass.anchoredPosition = Vector2.zero;
+
+            view.CompassArrow.sizeDelta = new Vector2(GoalArrowSize, GoalArrowSize);
+            view.CompassArrow.localRotation = Quaternion.Euler(0f, 0f, (Mathf.Atan2(pointing.y, pointing.x) * Mathf.Rad2Deg) - 90f);
+
+            // The label sits on the other side of the arrow from where it points.
+            view.CompassLabel.gameObject.SetActive(GoalLabelSize > 0f);
+            view.CompassLabel.fontSize = GoalLabelSize;
+            var labelRect = (RectTransform)view.CompassLabel.transform;
+            labelRect.sizeDelta = new Vector2(GoalLabelSize * 4f, GoalLabelSize * 1.2f);
+            labelRect.anchoredPosition = -pointing * ((GoalArrowSize * 0.5f) + (GoalLabelSize * 0.8f));
+        }
+
+        private static Sprite _arrowSprite;
+
+        /// <summary>A soft-edged triangle pointing up, made once.</summary>
+        private static Sprite ArrowSprite()
+        {
+            if (_arrowSprite != null)
+            {
+                return _arrowSprite;
+            }
+
+            const int n = 64;
+            var texture = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[n * n];
+
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    // Inside a triangle with its tip at the top middle and its base along the bottom.
+                    float u = (x + 0.5f) / n;
+                    float v = (y + 0.5f) / n;
+                    float halfWidth = 0.5f * (1f - v);
+                    float edge = Mathf.Min(halfWidth - Mathf.Abs(u - 0.5f), v - 0.04f);
+                    byte alpha = (byte)(Mathf.Clamp01((edge * n) + 0.5f) * 255f);
+                    pixels[(y * n) + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            _arrowSprite = Sprite.Create(texture, new Rect(0f, 0f, n, n), new Vector2(0.5f, 0.5f));
+            return _arrowSprite;
+        }
+
+        /// <summary>
+        /// The dive at a glance: why a press just did nothing, else IN RANGE when it would go
+        /// now, READY when charged, or how full the charge is.
+        /// </summary>
+        private string DiveLine(FiftyFifty.Board.BoardDive dive)
+        {
+            if (dive == null || !dive.DiveEnabled)
+            {
+                return "";
+            }
+
+            if (Time.unscaledTime - dive.RefusedAt < DiveRefusedShowSeconds)
+            {
+                return dive.LastRefusal == FiftyFifty.Board.BoardDive.Refusal.NoCharge ? "DIVE: NO CHARGE" : "DIVE: OUT OF RANGE";
+            }
+
+            if (dive.Diving || dive.Recovering)
+            {
+                return "";
+            }
+
+            if (dive.Charges > 0)
+            {
+                return dive.ReadyAndInRange ? "<color=#FFD23F>DIVE IN RANGE</color>" : "DIVE READY";
+            }
+
+            return $"DIVE {Mathf.FloorToInt(dive.ChargeProgress * 100f)}%";
         }
 
         /// <summary>
@@ -347,12 +576,32 @@ namespace FiftyFifty.UI
                 return $"HELMET  {Mathf.CeilToInt(items.HelmetRemaining)}";
             }
 
+            if (items.MagnetRemaining > 0f)
+            {
+                return $"MAGNET  {Mathf.CeilToInt(items.MagnetRemaining)}";
+            }
+
+            if (items.WallDashRemaining > 0f)
+            {
+                return $"WALL DASH  {Mathf.CeilToInt(items.WallDashRemaining)}";
+            }
+
+            if (items.RocketRemaining > 0f)
+            {
+                return $"ROCKET  {Mathf.CeilToInt(items.RocketRemaining)}";
+            }
+
             return items.Held switch
             {
                 ItemKind.FreezeGun => "FREEZE GUN",
                 ItemKind.Landmine => "LANDMINE",
                 ItemKind.Helmet => "HELMET",
                 ItemKind.HomingBall => "HOMING BALL!",
+                ItemKind.Goalie => "GOALIE",
+                ItemKind.Shockwave => "SHOCKWAVE",
+                ItemKind.Magnet => "MAGNET",
+                ItemKind.Rocket => "ROCKET",
+                ItemKind.WallDash => "WALL DASH",
                 _ => "",
             };
         }
@@ -389,7 +638,7 @@ namespace FiftyFifty.UI
             else
             {
                 // Alone: your score, in your side's colour.
-                _scoreA.color = SideColor(_director.PlayerSide(0));
+                _scoreA.color = ScoreColor(_director.PlayerSide(0));
                 Set(_scoreA, _director.ScoreFor(_director.PlayerSide(0)).ToString(ScoreFormat));
             }
 
@@ -467,6 +716,16 @@ namespace FiftyFifty.UI
         }
 
         private Color SideColor(Side side) => side == Side.A ? _director.SideAColor : _director.SideBColor;
+
+        /// <summary>
+        /// The colour of a side's bank and score. The other side's colour while Swap Bank And
+        /// Score Colours is on (the dev's call, 2026-12-10); the goals and the goal compass keep
+        /// the side colours either way.
+        /// </summary>
+        /// <summary>A player's colour as their bank and score show it. The wall dash uses it.</summary>
+        public Color PlayerColour(Side side) => _director != null ? ScoreColor(side) : Color.white;
+
+        private Color ScoreColor(Side side) => SideColor(SwapBankAndScoreColours ? GoalRule.Opponent(side) : side);
 
         /// <summary>Only touches the text when it changes, so an unchanged frame rebuilds nothing.</summary>
         private static void Set(TextMeshProUGUI text, string value)

@@ -77,12 +77,7 @@ namespace FiftyFifty.EditorTools
             {
                 foreach (ItemBox box in Object.FindObjectsByType<ItemBox>(FindObjectsSortMode.None))
                 {
-                    if (box.BoxMaterial == null)
-                    {
-                        Undo.RecordObject(box, "Add power-ups");
-                        box.BoxMaterial = swirl;
-                        EditorUtility.SetDirty(box);
-                    }
+                    // Boxes find their own look (VFX/Resources/Item Box) since 2026-12-10.
                 }
             }
 
@@ -144,7 +139,7 @@ namespace FiftyFifty.EditorTools
                     go.transform.SetParent(root.transform, false);
                     go.transform.position = position;
                     go.AddComponent<SphereCollider>().isTrigger = true;
-                    go.AddComponent<ItemBox>().BoxMaterial = swirl;
+                    go.AddComponent<ItemBox>();
                     placed++;
                 }
             }

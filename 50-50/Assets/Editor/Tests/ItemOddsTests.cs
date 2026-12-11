@@ -7,6 +7,17 @@ namespace FiftyFifty.Tests
     public class ItemOddsTests
     {
         [Test]
+        public void The_items_added_later_are_picked_from_a_longer_array()
+        {
+            float[] w = { 0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f };
+            Assert.AreEqual(ItemKind.Goalie, ItemOdds.Pick(w, 0.1f));
+            Assert.AreEqual(ItemKind.Shockwave, ItemOdds.Pick(w, 0.3f));
+            Assert.AreEqual(ItemKind.Magnet, ItemOdds.Pick(w, 0.6f));
+            Assert.AreEqual(ItemKind.Rocket, ItemOdds.Pick(w, 0.9f));
+            Assert.AreEqual(ItemKind.Rocket, ItemOdds.Pick(w, 1f));
+        }
+
+        [Test]
         public void Rolls_walk_the_weights_in_item_order()
         {
             float[] w = { 1f, 1f, 1f, 1f };
