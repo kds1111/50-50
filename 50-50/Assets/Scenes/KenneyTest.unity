@@ -1597,7 +1597,7 @@ Transform:
   m_GameObject: {fileID: 647188275}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 5, z: 1.6599998}
+  m_LocalPosition: {x: 0, y: 5, z: 1.79}
   m_LocalScale: {x: 11.65, y: 0.4, z: 0.4}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -1709,7 +1709,7 @@ Transform:
   m_GameObject: {fileID: 698727300}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -5.625, y: 2.5, z: 1.66}
+  m_LocalPosition: {x: -5.625, y: 2.5, z: 1.790001}
   m_LocalScale: {x: 0.4, y: 5, z: 0.4}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -3103,7 +3103,7 @@ Transform:
   m_GameObject: {fileID: 1329768680}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5.625, y: 2.5, z: 1.6599998}
+  m_LocalPosition: {x: 5.625, y: 2.5, z: 1.7900009}
   m_LocalScale: {x: 0.4, y: 5, z: 0.4}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -4547,7 +4547,7 @@ MonoBehaviour:
   HoverIdleLoop: {fileID: 0}
   HoverIdleVolume: 0
   HoverMoveLoop: {fileID: 8300000, guid: acf9a7f34d9ca4dcab87fd38a761d374, type: 3}
-  HoverMoveVolume: 0.566
+  HoverMoveVolume: 0.14
   HoverFullSpeed: 12
   HoverStartClips:
   - {fileID: 8300000, guid: 6fa518a5044eb4a6986d764210a672f0, type: 3}
@@ -4795,6 +4795,9 @@ MonoBehaviour:
   GoalieSweepsPerSecond: 0.35
   GoalieThickness: 0.8
   GoalieDistance: 0.6
+  GoalieBounceSpeed: 10
+  GoalieBounceLift: 3
+  GoalieNoCatchSeconds: 0.4
   GoalieColour: {r: 0.4, g: 1, b: 0.55, a: 1}
   ShockRadius: 7
   ShockPush: 14
@@ -4810,6 +4813,17 @@ MonoBehaviour:
   RocketTopSpeedScale: 1.8
   RocketKick: 8
   RocketColour: {r: 1, g: 0.6, b: 0.15, a: 1}
+  WallDashSeconds: 6
+  WallStaySeconds: 10
+  WallHeight: 1.9
+  WallThickness: 0.3
+  WallFillsToFloor: 0
+  WallBehindDistance: 1.2
+  WallPointSpacing: 0.5
+  WallPointTurn: 8
+  WallOpacity: 0.35
+  WallMaterial: {fileID: 0}
+  WallDashColour: {r: 0.3, g: 0.55, b: 1, a: 1}
   CycleItemKey: 95
   EffectMaterial: {fileID: 2100000, guid: 3d23f3971168d4bc9b9b3d5efea85fd5, type: 2}
   SparkMaterial: {fileID: 2100000, guid: cade67d27ea7f4b61888ecbe35e94ae1, type: 2}
@@ -4877,7 +4891,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b13a7f978d4e246deb33d6054fa54f44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FiftyFifty.Board.BoardDive
-  DiveEnabled: 0
+  DiveEnabled: 1
   ChargeSeconds: 60
   MaxCharges: 1
   StartCharged: 1
